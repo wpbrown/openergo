@@ -78,16 +78,21 @@ username.
   services.openergo = {
     enable = true;
     socket.user = "alex";
+    settings.dwell_click.allow = true;
 
     client = {
       enable = true;
       users = [ "alex" ];
+      settings.dwell_click.sound = true;
     };
-
-    dwellClick.allow = true;
   };
 }
 ```
+
+Use the field names from the [TOML configuration reference](docs/config-reference.md)
+under `services.openergo.settings` and `services.openergo.client.settings`.
+The server defaults to `usage.default_pointer_hand = "right"`. Configure socket
+ownership under `services.openergo.socket` because systemd manages the socket.
 
 Rebuild NixOS and log in again. The module starts the system service and starts
 the client automatically for the configured user.

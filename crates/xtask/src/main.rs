@@ -15,7 +15,7 @@ fn run() -> Result<(), String> {
     let mut args = env::args().skip(1);
     let Some(command) = args.next() else {
         return Err(
-            "usage:\n  cargo xtask generate-fdr-schema [--check]\n  cargo xtask generate-config-schema [--check] [--target <server|client>]\n  cargo xtask generate-config-docs [--check]"
+            "usage:\n  cargo xtask generate-fdr-schema [--check]\n  cargo xtask generate-config-schema [--check] [--target <server|client>]\n  cargo xtask generate-config-docs [--check]\n  cargo xtask generate-config-nix [--check]"
                 .to_owned(),
         );
     };
@@ -25,6 +25,7 @@ fn run() -> Result<(), String> {
         "generate-fdr-schema" => fdr::generate_schema(&root, args),
         "generate-config-schema" => config_schema::generate_config_schema(&root, args),
         "generate-config-docs" => config_schema::generate_config_docs(&root, args),
+        "generate-config-nix" => config_schema::generate_config_nix(&root, args),
         _ => Err(format!("unknown xtask command {command:?}")),
     }
 }

@@ -1,0 +1,3 @@
+[profile.default]
+# xtask imports both config modules by path. Run their tests in the owning crates.
+default-filter = 'not (package(xtask) and test(/^config_schema::(client_config|server_config)::/))'

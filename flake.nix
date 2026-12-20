@@ -151,6 +151,44 @@
         checks = {
           inherit openergo-server openergo-client openergo-cli;
 
+          config-nix = craneLib.mkCargoDerivation (
+            commonArgs
+            // {
+              inherit cargoArtifacts;
+              pnameSuffix = "-config-nix";
+              doInstallCargoArtifacts = false;
+              src = srcForFileSet (lib.fileset.union (lib.fileset.fromSource src) ./nix/config.generated.nix);
+              buildPhaseCargoCommand = "cargoWithProfile run --locked -p xtask -- generate-config-nix --check";
+            }
+          );
+
+          nixos-module = craneLib.cargoNextest (
+            commonArgs
+            // {
+              inherit cargoArtifacts;
+              pname = "openergo-nixos-module";
+              doInstallCargoArtifacts = false;
+              cargoExtraArgs = "--locked -p xtask";
+              cargoNextestExtraArgs = "--no-tests fail -- --ignored --exact config_schema::nix::tests::nixos_module_config_files";
+              OPENERGO_CONFIG_CASES = builtins.toJSON (
+                import ./nix/module-test.nix {
+                  inherit pkgs;
+                  inherit (nixpkgs.lib) nixosSystem;
+                  module = self.nixosModules.default;
+                }
+              );
+            }
+          );
+
+          workspace-nextest = craneLib.cargoNextest (
+            commonArgs
+            // {
+              inherit cargoArtifacts;
+              doInstallCargoArtifacts = false;
+              cargoExtraArgs = "--locked --workspace";
+            }
+          );
+
           workspace-clippy = craneLib.cargoClippy (
             commonArgs
             // {
