@@ -1,95 +1,74 @@
 #!/usr/bin/env bash
-
 set -Eeuo pipefail
-
-readonly MINIMUM_RUST_VERSION="1.85.0"
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-readonly SCRIPT_DIR
-REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
-readonly REPO_ROOT
 
 die() {
 	printf 'error: %s\n' "$*" >&2
 	exit 1
 }
 
-require_command() {
-	local command_name="$1"
-	local remediation="$2"
+((EUID != 0)) || die "Debian packages must be built as an unprivileged user"
+[[ $# == 1 && $1 =~ ^[1-9][0-9]*$ ]] || die "usage: scripts/build-deb.sh <positive revision>"
+revision=$1
 
-	command -v "${command_name}" >/dev/null 2>&1 ||
-		die "required command '${command_name}' was not found; ${remediation}"
-}
-
-rust_version_is_supported() {
-	local version="$1"
-
-	[[ "${version}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || return 1
-	local -r major="${BASH_REMATCH[1]}"
-	local -r minor="${BASH_REMATCH[2]}"
-	local -r patch="${BASH_REMATCH[3]}"
-
-	((major > 1 || (major == 1 && (minor > 85 || (minor == 85 && patch >= 0)))))
-}
-
-((EUID != 0)) || die "Debian packages must be built as an unprivileged user, not root"
-
-require_command cargo "install Rust ${MINIMUM_RUST_VERSION} or newer"
-require_command rustc "install Rust ${MINIMUM_RUST_VERSION} or newer"
-require_command cargo-deb "run 'cargo install cargo-deb' as your normal user"
-require_command date "install the Ubuntu package 'coreutils'"
-require_command dpkg "install the Ubuntu package 'dpkg'"
-
-rust_version="$(rustc --version | awk '{print $2}')"
-if ! rust_version_is_supported "${rust_version}"; then
-	die "Rust ${rust_version} is too old; Rust ${MINIMUM_RUST_VERSION} or newer is required"
-fi
-
-[[ -r /etc/os-release ]] || die "cannot identify this operating system: /etc/os-release is not readable"
+# Build once against the oldest supported Ubuntu runtime.
+cd -- "$(dirname -- "$0")/.."
 # shellcheck disable=SC1091
 . /etc/os-release
-[[ "${ID:-}" == "ubuntu" ]] || die "unsupported operating system '${ID:-unknown}'; use Ubuntu 24.04 or Ubuntu 26.04"
+[[ $ID == ubuntu && $VERSION_ID == 24.04 && $(dpkg --print-architecture) == amd64 ]] ||
+	die "build the shared amd64 package on Ubuntu 24.04"
 
-case "${VERSION_ID:-}" in
-24.04 | 26.04)
-	ubuntu_release="${VERSION_ID}"
-	;;
-*)
-	die "unsupported Ubuntu release '${VERSION_ID:-unknown}'; use Ubuntu 24.04 or Ubuntu 26.04"
-	;;
-esac
+export RUSTUP_TOOLCHAIN=1.100.1
+[[ $(rustc --version) == "rustc $RUSTUP_TOOLCHAIN "* ]] ||
+	die "install Rust with rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal"
 
-revision_base="${DEB_REVISION_BASE:-1}"
-[[ "${revision_base}" =~ ^[1-9][0-9]*$ ]] ||
-	die "DEB_REVISION_BASE must be a positive integer"
-readonly revision="${revision_base}ubuntu${ubuntu_release}"
-[[ "${VERSION_CODENAME:-}" =~ ^[a-z0-9][a-z0-9+.-]*$ ]] ||
-	die "Ubuntu VERSION_CODENAME is missing or invalid in /etc/os-release"
-readonly ubuntu_codename="${VERSION_CODENAME}"
+make build
 
-cd -- "${REPO_ROOT}"
+pkgid=$(cargo pkgid --locked -p openergo-server)
+version=${pkgid##*@}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected workspace version: $version"
 
-package_id="$(cargo pkgid --package openergo-server)"
-readonly cargo_version="${package_id##*@}"
-[[ "${cargo_version}" != "${package_id}" ]] ||
-	die "could not determine the openergo-server Cargo version"
+[[ -z ${DEB_VERSION_SUFFIX:-} || $DEB_VERSION_SUFFIX =~ ^~preview\.[0-9]+$ ]] || die "invalid preview suffix"
+version+=${DEB_VERSION_SUFFIX:-}
 
-readonly changelog_path="${REPO_ROOT}/target/package/openergo-debian-changelog"
-mkdir -p -- "$(dirname -- "${changelog_path}")"
-cat >"${changelog_path}" <<EOF
-openergo (${cargo_version}-${revision}) ${ubuntu_codename}; urgency=medium
+# dpkg-buildpackage writes its outputs into the parent of the source tree.
+out=$(realpath -m -- "${CARGO_TARGET_DIR:-target}/package")
+mkdir -p "$out"
+build=$(mktemp -d "$out/build.XXXXXXXX")
+trap 'rm -rf -- "$build"' EXIT
 
-  * Build Openergo ${cargo_version} for Ubuntu ${ubuntu_release}.
+# Isolate debhelper from the project Makefile and stage only the payload.
+source_dir="$build/openergo-$version"
+mkdir "$source_dir"
+cp -a packaging/debian "$source_dir/"
+make stage PREFIX=/usr DESTDIR="$source_dir/root"
+install -m 0644 docs/debian-install.md "$source_dir/root/usr/share/doc/openergo/"
 
- -- Will <opensource@rebeagle.com>  $(LC_ALL=C date -R)
-EOF
+cat >"$source_dir/debian/changelog" <<CHANGELOG
+openergo ($version-$revision) unstable; urgency=medium
 
-cargo deb --package openergo-server --locked --deb-revision "${revision}"
+  * Package upstream version $version (revision $revision).
 
-architecture="$(dpkg --print-architecture)"
-readonly architecture
-readonly package_path="${REPO_ROOT}/target/debian/openergo_${cargo_version}-${revision}_${architecture}.deb"
-[[ -f "${package_path}" ]] ||
-	die "cargo-deb completed without creating the expected package: ${package_path}"
+ -- Will Brown <opensource@rebeagle.com>  $(LC_ALL=C date -R)
+CHANGELOG
 
-printf 'Debian package: %s\n' "${package_path}"
+(
+	cd "$source_dir"
+	dpkg-buildpackage -b -us -uc
+)
+
+# Inspect both outputs, but release only the main package.
+deb="openergo_${version}-${revision}_amd64.deb"
+./scripts/check-deb.sh "$build/$deb"
+
+cd "$build"
+debug="openergo-dbgsym_${version}-${revision}_amd64.ddeb"
+if [[ -f $debug ]]; then
+	dpkg-deb -I "$debug"
+	dpkg-deb -c "$debug"
+fi
+
+lintian --fail-on error "$deb"
+
+sha256sum "$deb" >"$deb.sha256"
+mv -- "$deb" "$deb.sha256" "$out/"
+printf '%s\n' "$out/$deb"

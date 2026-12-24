@@ -20,11 +20,108 @@ on:
         type: boolean
         default: false
 
-permissions: {}
+permissions:
+  contents: read
+
+env:
+  REVISION: ${{ inputs.revision }}
+  PKGREL: ${{ inputs.pkgrel }}
+  RUN: ${{ inputs.tested_run }}
+  EXPECTED: ${{ inputs.tested_sha256 }}
+  GH_REPO: ${{ github.repository }}
 
 jobs:
-  placeholder:
-    if: github.event_name != 'workflow_dispatch'
+  candidate:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wpbrown/openergo' &&
+      github.actor_id == '5326080' && github.triggering_actor == 'wpbrown' &&
+      (github.ref == 'refs/heads/release-preview' || github.ref_type == 'tag') &&
+      (inputs.tested_run == '' && inputs.tested_sha256 == '')
     runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
     steps:
-      - run: echo "Select the release branch to build a candidate."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check tag and prepare build environment
+        run: .github/workflows/release/setup.sh
+      - name: Export sources, build Debian packages and prepare the AUR recipe
+        run: .github/workflows/release/candidate.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-${{ github.ref_name }}-${{ inputs.revision }}-arch${{ inputs.pkgrel }}
+          if-no-files-found: error
+          compression-level: 0
+          include-hidden-files: true
+          path: |
+            target/package/*.deb
+            target/package/*.deb.sha256
+            target/package/sources/*.tar.gz
+            target/package/sources/*.tar.gz.sha256
+            target/package/sources/*.tar.zst
+            target/package/sources/*.tar.zst.sha256
+            target/package/aur/PKGBUILD
+            target/package/aur/.SRCINFO
+
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wpbrown/openergo' &&
+      github.actor_id == '5326080' && github.triggering_actor == 'wpbrown' &&
+      (github.ref == 'refs/heads/release-preview' || github.ref_type == 'tag') &&
+      (inputs.tested_run != '' || inputs.tested_sha256 != '')
+    runs-on: ubuntu-24.04
+    environment: ${{ github.ref_type == 'branch' && 'release-preview' || 'release' }}
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/workflows/release/
+            /Cargo.toml
+          sparse-checkout-cone-mode: false
+      - name: Verify and publish the tested candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/workflows/release/publish.sh
+
+  aur:
+    needs: publish
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wpbrown/openergo' &&
+      github.actor_id == '5326080' && github.triggering_actor == 'wpbrown' &&
+      github.ref_type == 'tag' && (inputs.publish_aur && vars.AUR_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    environment: aur
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/workflows/release/
+            /Cargo.toml
+          sparse-checkout-cone-mode: false
+      - name: Verify the tested candidate against the published source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/workflows/release/publish.sh --verify-published
+      - name: Update the existing AUR package
+        env:
+          AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
+          AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}
+          AUR_GIT_EMAIL: ${{ vars.AUR_GIT_EMAIL }}
+          AUR_KNOWN_HOSTS: ${{ vars.AUR_KNOWN_HOSTS }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: .github/workflows/release/publish-aur.sh
