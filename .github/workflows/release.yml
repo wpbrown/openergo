@@ -1,0 +1,30 @@
+name: Linux release
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Positive Debian revision
+        default: '1'
+        required: true
+      pkgrel:
+        description: Arch package revision for this candidate
+        default: '1'
+        required: true
+      tested_run:
+        description: To publish, supply the successful candidate run ID after validation
+      tested_sha256:
+        description: To publish, confirm the exact SHA256 of the tested main deb
+      publish_aur:
+        description: Update the configured AUR package after GitHub publication
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  placeholder:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Select the release branch to build a candidate."
