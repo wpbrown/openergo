@@ -2749,7 +2749,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "openergo-cli"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "clap",
  "futures",
@@ -2763,7 +2763,7 @@ dependencies = [
 
 [[package]]
 name = "openergo-client"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "alsa",
  "bachelor",
@@ -2798,7 +2798,7 @@ dependencies = [
 
 [[package]]
 name = "openergo-server"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bachelor",
  "bytes",
@@ -3713,7 +3713,7 @@ dependencies = [
 
 [[package]]
 name = "shared"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "bachelor",
  "bytes",
@@ -5551,7 +5551,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "directories",
  "jsonschema-schema",

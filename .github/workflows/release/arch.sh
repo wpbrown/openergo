@@ -23,7 +23,7 @@ done
 namcap PKGBUILD "$pkg" || echo "See namcap diagnostics above"
 
 # Only the read-only builder runs pacman's version comparison.
-if [[ $AUR == true && $LIVE == true ]]; then
+if [[ $AUR == true ]]; then
 	git clone --depth 1 --branch master https://aur.archlinux.org/openergo.git current
 	git -C current rev-parse HEAD >aur-head
 	current=$(awk '$1=="pkgver"{v=$3} $1=="pkgrel"{r=$3} $1=="epoch"{exit 1}

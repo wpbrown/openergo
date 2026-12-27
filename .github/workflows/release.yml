@@ -24,7 +24,6 @@ env:
   REVISION: ${{ inputs.revision }}
   PKGREL: ${{ inputs.pkgrel }}
   AUR_ENABLED: ${{ vars.AUR_ENABLED == 'true' }}
-  LIVE: ${{ vars.RELEASE_LIVE == 'true' }}
   RUSTUP_TOOLCHAIN: 1.100.1
 
 jobs:
@@ -40,7 +39,6 @@ jobs:
       package: ${{ steps.pin.outputs.package }}
       arch: ${{ steps.pin.outputs.arch }}
       aur: ${{ steps.pin.outputs.aur }}
-      live: ${{ steps.pin.outputs.live }}
       sources: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: &checkout actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -106,7 +104,7 @@ jobs:
       - *sources
       - run: |
           docker run --rm -v "$PWD:/repo" -w /repo -e TAG -e BASE -e ARCH_VERSION \
-            -e PKGREL -e AUR -e LIVE archlinux:base .github/workflows/release/arch.sh
+            -e PKGREL -e AUR archlinux:base .github/workflows/release/arch.sh
       - uses: *upload
         id: upload
         with:
@@ -165,7 +163,6 @@ jobs:
       digest: ${{ steps.check.outputs.digest }}
       manifest: ${{ steps.upload.outputs.artifact-id }}
       aur: ${{ needs.prepare.outputs.aur }}
-      live: ${{ needs.prepare.outputs.live }}
     steps:
       - *checkout_step
       - id: check
@@ -195,7 +192,6 @@ jobs:
       actions: read
       contents: write
     env: &publisher
-      SIMULATE_FAILURE: ${{ vars.RELEASE_SIMULATE_FAILURE }}
       MANIFEST_ID: ${{ needs.validate.outputs.manifest }}
       EXPECTED: ${{ needs.validate.outputs.digest }}
     steps:
@@ -216,7 +212,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - id: plan
-        if: needs.validate.outputs.live == 'true'
         run: python3 .github/workflows/release/copr.py plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -241,8 +236,7 @@ jobs:
           path: receipt.json
           retention-days: 30
           if-no-files-found: error
-      - if: needs.validate.outputs.live == 'true'
-        run: python3 .github/workflows/release/copr.py watch
+      - run: python3 .github/workflows/release/copr.py watch
 
   aur:
     needs: [validate, github]
@@ -259,8 +253,7 @@ jobs:
       - run: python3 .github/workflows/release/publish.py aur
         env:
           GH_TOKEN: ${{ github.token }}
-      - if: needs.validate.outputs.live == 'true'
-        run: .github/workflows/release/publish-aur.sh
+      - run: .github/workflows/release/publish-aur.sh
         env:
           AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
           AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}

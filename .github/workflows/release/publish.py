@@ -99,10 +99,7 @@ if __name__ == "__main__":
     groups = {"github": ["sources", "deb", "srpm"], "copr": ["srpm"], "aur": ["arch"]}[job]
     manifest = verified(groups)
     require(job != "aur" or manifest["aur"], "AUR disabled")
-    if not manifest["live"]:
-        report(f'Simulation only. Verified {job} inputs for {manifest["tag"]}.')
-        require(env.get("SIMULATE_FAILURE") != job, f"Simulated {job} failure")
-    elif job == "github":
+    if job == "github":
         publish(manifest)
     else:
         public_asset(manifest, "sources" if job == "aur" else "srpm")

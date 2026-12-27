@@ -76,12 +76,12 @@ def metadata(tag):
     require(re.fullmatch(pattern, tag), "Wrong channel or version")
     arch = tag[1:].replace("-rc.", "rc")
     package = arch.replace("rc", "~rc")
-    return dict(run=env["GITHUB_RUN_ID"], sha=env["GITHUB_SHA"], ref=ref, tag=tag,
+    return dict(schema=1, run=env["GITHUB_RUN_ID"], sha=env["GITHUB_SHA"], ref=ref, tag=tag,
                 base=base, arch=arch, pkgrel=env["PKGREL"], package=package,
                 revision=env["REVISION"], rpm_release="1", fedora=[44, 45],
                 github="stable" if stable else "prerelease",
                 copr="openergo" if stable else "openergo-preview",
-                aur=stable and env["AUR_ENABLED"] == "true", live=env["LIVE"] == "true")
+                aur=stable and env["AUR_ENABLED"] == "true")
 
 
 def layout(m):
@@ -143,7 +143,7 @@ def check_recipe(m):
         recipe = recipe.replace(f"@{key}@", value)
     require(recipe == (PUBLIC / "PKGBUILD").read_text(), "Wrong recipe")
     head = (PUBLIC / "aur-head").read_text().strip()
-    require(re.fullmatch("[0-9a-f]{40}" if m["live"] and m["aur"] else "disabled", head),
+    require(re.fullmatch("[0-9a-f]{40}" if m["aur"] else "disabled", head),
             "Missing AUR comparison")
 
 
@@ -157,9 +157,8 @@ def validate():
     path = Path("manifest.json")
     path.write_text(json.dumps(m, indent=2, sort_keys=True) + "\n")
     output(digest=digest(path))
-    mode = "Publish" if m["live"] else "Simulate"
     aur = "update AUR" if m["aur"] else "no AUR push"
-    report(f'{mode} GitHub {m["github"]} {m["tag"]}, submit SRPM to {m["copr"]}, {aur}.\n'
+    report(f'Publish GitHub {m["github"]} {m["tag"]}, submit SRPM to {m["copr"]}, {aur}.\n'
            f'\nManifest SHA-256 `{digest(path)}`\n\n```json\n{path.read_text()}```')
 
 
@@ -181,7 +180,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "prepare":
         m = metadata(None)
         output(tag=m["tag"], base=m["base"], package=m["package"], arch=m["arch"],
-               aur=str(m["aur"]).lower(), live=str(m["live"]).lower())
+               aur=str(m["aur"]).lower())
     else:
         require(sys.argv[1] == "validate", "Unknown command")
         validate()
