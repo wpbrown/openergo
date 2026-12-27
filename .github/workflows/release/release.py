@@ -95,6 +95,14 @@ def layout(m):
     }
 
 
+def github_assets(m):
+    # GitHub replaces tildes with dots. Keep native package versions in the
+    # build artifacts and record the exact download names before approval.
+    names = layout(m)
+    public = [*names["sources"], names["deb"][0], *names["srpm"]]
+    return {name: name.replace("~", ".") for name in public}
+
+
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -151,7 +159,8 @@ def validate():
     m = metadata(env["TAG"])
     m["artifacts"] = {key: env[key.upper() + "_ID"] for key in layout(m)}
     m["files"] = collect(m, layout(m))
-    m["public"] = [*layout(m)["sources"], layout(m)["deb"][0], *layout(m)["srpm"]]
+    m["github_assets"] = github_assets(m)
+    m["public"] = list(m["github_assets"])
     m["upgrade_test_only"] = layout(m)["deb"][1]
     check_recipe(m)
     path = Path("manifest.json")

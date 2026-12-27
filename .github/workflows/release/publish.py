@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from release import (PUBLIC, REPO, ROOT, api, digest, env, layout, pages,
+from release import (PUBLIC, REPO, ROOT, api, digest, env, github_assets, layout, pages,
                      report, require, select_tag, verified)
 
 
@@ -21,7 +21,8 @@ def release(tag):
 def check_assets(record, files, draft=False):
     assets = {a["name"]: a for a in record["assets"]}
     if draft:
-        require(assets.keys() <= files.keys(), "Unexpected draft assets")
+        unexpected = assets.keys() - files.keys()
+        require(not unexpected, f"Unexpected draft assets: {sorted(unexpected)}")
     for name, sha in files.items():
         if draft and name not in assets:
             continue
@@ -32,28 +33,33 @@ def check_assets(record, files, draft=False):
 
 
 def public_asset(m, group):
-    name = layout(m)[group][0]
+    original = layout(m)[group][0]
+    name = github_assets(m)[original]
+    expected = m["files"][original]
     record = release(m["tag"])
     require(record and not record["draft"] and tags().get(m["tag"]) == m["sha"]
             and record["prerelease"] == (m["github"] == "prerelease"), "Wrong public release")
-    check_assets(record, {name: m["files"][name]})
+    check_assets(record, {name: expected})
     subprocess.run(["gh", "release", "download", m["tag"], "-R", REPO, "--pattern", name,
                     "--dir", "published"], check=True)
-    require(digest(Path("published") / name) == m["files"][name], "Public download mismatch")
+    require(digest(Path("published") / name) == expected, "Public download mismatch")
     report(f'Verified {name} at {record["html_url"]}')
 
 
 def publish(m):
     tag, sha = m["tag"], m["sha"]
     preview = m["github"] == "prerelease"
-    names = layout(m)
-    require(m["public"] == [*names["sources"], names["deb"][0], *names["srpm"]],
+    names = github_assets(m)
+    require(m["public"] == list(names) and m["github_assets"] == names,
             "Unexpected public asset list")
     files = {}
-    for name in m["public"]:
-        files[name] = m["files"][name]
+    uploads = {}
+    for original, name in names.items():
+        uploads[name] = PUBLIC / original
+        files[name] = m["files"][original]
         sidecar = PUBLIC / (name + ".sha256")
         sidecar.write_text(f"{files[name]}  {name}\n")
+        uploads[sidecar.name] = sidecar
         files[sidecar.name] = digest(sidecar)
 
     record = release(tag)
@@ -74,7 +80,7 @@ def publish(m):
         require(tags().get(tag) == sha, "Conflicting tag")
         for name in sorted(check_assets(record, files, draft=True)):
             subprocess.run(["gh", "api", "--method", "POST", "-H",
-                            "Content-Type: application/octet-stream", "--input", PUBLIC / name,
+                            "Content-Type: application/octet-stream", "--input", uploads[name],
                             f'https://uploads.github.com/{ROOT}/releases/{record["id"]}/assets?name={name}'],
                            check=True, stdout=subprocess.DEVNULL)
         draft = api(f'releases/{record["id"]}')
