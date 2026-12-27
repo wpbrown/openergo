@@ -1,16 +1,17 @@
+%global upstream @UPSTREAM@
 # Keep debug information within the memory budget for the Turso build.
 %global rustflags_debuginfo 1
 
 Name:           openergo
-Version:        0.3.2
+Version:        @VERSION@
 Release:        1%{?dist}
 Summary:        Keyboard and mouse usage tracker and break reminders
 # GPL-3.0-only for Openergo, plus statically linked dependencies.
 # Select MIT or Apache-2.0 where offered. See LICENSE.dependencies.
 License:        GPL-3.0-only AND Apache-2.0 AND BSD-3-Clause AND ISC AND MIT AND MPL-2.0 AND Unicode-3.0 AND Zlib
 URL:            https://github.com/wpbrown/openergo
-Source0:        %{name}-%{version}.tar.gz
-Source1:        %{name}-%{version}-vendor.tar.zst
+Source0:        %{name}-%{upstream}.tar.gz
+Source1:        %{name}-%{upstream}-vendor.tar.zst
 ExclusiveArch:  x86_64
 
 BuildRequires:  rust >= 1.90
@@ -30,7 +31,7 @@ generate clicks when the pointer rests, with administrator authorization.
 Includes the system service, opt-in user service and command-line monitor.
 
 %prep
-%autosetup -a 1
+%autosetup -n %{name}-%{upstream} -a 1
 
 # Preserve the project rustflags when adding the offline source configuration.
 echo >> .cargo/config.toml

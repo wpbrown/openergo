@@ -17,14 +17,18 @@ name=openergo-$version
 cd target/package/sources
 sha256sum -c "$name.tar.gz.sha256" "$name-vendor.tar.zst.sha256"
 
-# Use the spec shipped in the tag, even if the checkout has changed.
+# Use the spec from the archive, even if the checkout has changed.
 tmp=$(mktemp -d "$PWD/srpm.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 
 spec="$tmp/openergo.spec"
-tar -xOf "$name.tar.gz" "$name/packaging/fedora/openergo.spec" >"$spec"
+package=${1:-$version}
+[[ ${package%~rc*} == "$version" && ($package == "$version" || $package =~ ~rc[1-9][0-9]*$) ]] ||
+	die "invalid RPM version"
+tar -xOf "$name.tar.gz" "$name/packaging/fedora/openergo.spec" |
+	sed -e "s/@UPSTREAM@/$version/g" -e "s/@VERSION@/$package/g" >"$spec"
 spec_version=$(rpmspec -q --srpm --qf '%{version}' "$spec")
-[[ $spec_version == "$version" ]] || die "spec version $spec_version differs from $version"
+[[ $spec_version == "$package" ]] || die "spec version $spec_version differs from $package"
 
 # RPM records the build time and host. Use midnight UTC on the latest
 # changelog date and a fixed host so independent builds have the same header.

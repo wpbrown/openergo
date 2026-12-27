@@ -27,7 +27,7 @@ pkgid=$(cargo pkgid --locked -p openergo-server)
 version=${pkgid##*@}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected workspace version: $version"
 
-[[ -z ${DEB_VERSION_SUFFIX:-} || $DEB_VERSION_SUFFIX =~ ^~preview\.[0-9]+$ ]] || die "invalid preview suffix"
+[[ -z ${DEB_VERSION_SUFFIX:-} || $DEB_VERSION_SUFFIX =~ ^~rc[1-9][0-9]*$ ]] || die "invalid RC suffix"
 version+=${DEB_VERSION_SUFFIX:-}
 
 # dpkg-buildpackage writes its outputs into the parent of the source tree.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Export the exact release tag and the matching locked Cargo dependencies.
+# Export the exact release commit and the matching locked Cargo dependencies.
 set -Eeuo pipefail
 
 die() {
@@ -10,12 +10,9 @@ die() {
 cd -- "$(dirname -- "$0")/.."
 version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected workspace version: $version"
-[[ $# == 1 && ${1%-preview.*} == "v$version" ]] || die "expected workspace version v$version"
-[[ $1 == "v$version" || $1 =~ -preview\.[0-9]+$ ]] || die "invalid preview tag"
-
-ref="refs/tags/$1"
-[[ $(git rev-parse --verify "$ref^{commit}") == "$(git rev-parse HEAD)" ]] ||
-	die "check out $ref before exporting"
+[[ $# == 1 ]] || die "expected a commit or release tag"
+ref=$(git rev-parse --verify --end-of-options "$1^{commit}")
+[[ $ref == "$(git rev-parse HEAD)" ]] || die "check out $ref before exporting"
 
 out="$PWD/target/package/sources"
 mkdir -p "$out"

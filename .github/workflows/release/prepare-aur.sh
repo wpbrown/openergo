@@ -20,8 +20,11 @@ file=${archive##*/}
 version=${BASH_REMATCH[1]}
 
 tag=${4:-v$version}
-[[ $tag == "v$version" || (${tag%-preview.*} == "v$version" && $tag =~ -preview\.[0-9]+$) ]] ||
-	die "invalid source tag"
+package=$version
+if [[ $tag != "v$version" ]]; then
+	[[ ${tag%-rc.*} == "v$version" && $tag =~ -rc\.([1-9][0-9]*)$ ]] || die "invalid source tag"
+	package+=rc${BASH_REMATCH[1]}
+fi
 
 # Pin the archive produced by this candidate, before it has a public URL.
 read -r digest filename <"$archive.sha256"
@@ -32,7 +35,7 @@ mkdir -p -- "$out"
 tmp=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 sed -e "s/@TAG@/$tag/g" \
-	-e "s/@VERSION@/$version/g" \
+	-e "s/@UPSTREAM@/$version/g;s/@VERSION@/$package/g" \
 	-e "s/@PKGREL@/$pkgrel/g" \
 	-e "s/@SHA256@/$digest/g" "$template" >"$tmp/PKGBUILD"
 

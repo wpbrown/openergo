@@ -1,4 +1,5 @@
 pkgname=openergo
+_upstream=@UPSTREAM@
 pkgver=@VERSION@
 pkgrel=@PKGREL@
 pkgdesc='Keyboard and mouse usage tracker and break reminders'
@@ -11,11 +12,11 @@ backup=('etc/openergo.toml')
 
 # Rust's lld cannot link GCC LTO objects from bundled C dependencies.
 options=('!lto')
-source=("$url/releases/download/@TAG@/$pkgname-$pkgver.tar.gz")
+source=("$url/releases/download/@TAG@/$pkgname-$_upstream.tar.gz")
 sha256sums=('@SHA256@')
 
 build() {
-    cd "$pkgname-$pkgver" || return
+    cd "$pkgname-$_upstream" || return
 
     # makepkg's RUSTFLAGS take precedence over .cargo/config.toml.
     export RUSTFLAGS="${RUSTFLAGS:-} --cfg tokio_unstable"
@@ -26,7 +27,7 @@ build() {
 }
 
 package() {
-    cd "$pkgname-$pkgver" || return
+    cd "$pkgname-$_upstream" || return
 
     make stage DESTDIR="$pkgdir" PREFIX=/usr
     install -Dm644 docs/arch-install.md "$pkgdir/usr/share/doc/$pkgname/arch-install.md"
