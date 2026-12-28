@@ -1,70 +1,75 @@
 #!/usr/bin/env bash
+# Compile Openergo and package one Debian revision of it.
+#
+# Runs on Ubuntu 24.04 as a normal user, after install-build-deps.sh. Packages the
+# source tree this script is in. build-release.sh runs it in an unpacked archive.
+# Writes the DEB and its .sha256 file to target/package/, and prints the DEB's path.
 set -Eeuo pipefail
 
-die() {
-	printf 'error: %s\n' "$*" >&2
-	exit 1
-}
+cd -- "$(dirname -- "$0")/../.."
+source packaging/lib.sh
 
 ((EUID != 0)) || die "Debian packages must be built as an unprivileged user"
-[[ $# == 1 && $1 =~ ^[1-9][0-9]*$ ]] || die "usage: packaging/debian/build-deb.sh <positive revision>"
+(($# == 1 || $# == 2)) ||
+	die "usage: packaging/debian/build-deb.sh <revision> [package version]"
 revision=$1
+[[ $revision =~ ^[1-9][0-9]*$ ]] || die "the revision must be a positive integer: $revision"
+version=$(workspace_version)
+native_version=${2:-$version}
+check_native_version "$native_version" "$version"
 
-# Build once against the oldest supported Ubuntu runtime.
-cd -- "$(dirname -- "$0")/../.."
+# One DEB serves every supported Debian and Ubuntu version, so link it against the
+# oldest one's libraries.
 # shellcheck disable=SC1091
-. /etc/os-release
-[[ $ID == ubuntu && $VERSION_ID == 24.04 && $(dpkg --print-architecture) == amd64 ]] ||
-	die "build the shared amd64 package on Ubuntu 24.04"
+distro=$(. /etc/os-release && printf '%s %s' "$ID" "$VERSION_ID")
+[[ $distro == "ubuntu 24.04" ]] || die "build the shared package on Ubuntu 24.04, not $distro"
+[[ $(dpkg --print-architecture) == amd64 ]] || die "build the shared package on amd64"
 
-export RUSTUP_TOOLCHAIN=1.100.1
+export RUSTUP_TOOLCHAIN=$DEB_RUST_TOOLCHAIN
 [[ $(rustc --version) == "rustc $RUSTUP_TOOLCHAIN "* ]] ||
 	die "install Rust with rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal"
 
 make build
 
-pkgid=$(cargo pkgid --locked -p openergo-server)
-version=${pkgid##*@}
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected workspace version: $version"
-
-[[ -z ${DEB_VERSION_SUFFIX:-} || $DEB_VERSION_SUFFIX =~ ^~rc[1-9][0-9]*$ ]] || die "invalid RC suffix"
-version+=${DEB_VERSION_SUFFIX:-}
-
-# dpkg-buildpackage writes its outputs into the parent of the source tree.
+# dpkg-buildpackage writes its outputs into the parent of the tree it builds, so
+# give it a private parent directory.
 out=$(realpath -m -- "${CARGO_TARGET_DIR:-target}/package")
 mkdir -p "$out"
 build=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf -- "$build"' EXIT
 
-# Isolate debhelper from the project Makefile and stage only the payload.
-source_dir="$build/openergo-$version"
-mkdir "$source_dir"
-cp -a packaging/debian/debian "$source_dir/"
-make stage PREFIX=/usr DESTDIR="$source_dir/root"
-install -m 0644 docs/debian-install.md "$source_dir/root/usr/share/doc/openergo/"
+# That tree holds only debian/ and the staged files in root/. debian/rules copies
+# root/ into the package. With the real source tree, debhelper would find our
+# Makefile and try to build with it.
+package_tree=$build/openergo-$native_version
+mkdir "$package_tree"
+cp -a packaging/debian/debian "$package_tree/"
+make stage PREFIX=/usr DESTDIR="$package_tree/root"
+install -m 0644 docs/debian-install.md "$package_tree/root/usr/share/doc/openergo/"
 
-cat >"$source_dir/debian/changelog" <<CHANGELOG
-openergo ($version-$revision) unstable; urgency=medium
+# dpkg reads the package version from the changelog.
+cat >"$package_tree/debian/changelog" <<CHANGELOG
+openergo ($native_version-$revision) unstable; urgency=medium
 
-  * Package upstream version $version (revision $revision).
+  * Package upstream version $native_version (revision $revision).
 
  -- Will Brown <opensource@rebeagle.com>  $(LC_ALL=C date -R)
 CHANGELOG
 
 (
-	cd "$source_dir"
+	cd "$package_tree"
 	dpkg-buildpackage -b -us -uc
 )
 
-# Inspect both outputs, but release only the main package.
-deb="openergo_${version}-${revision}_amd64.deb"
+deb=openergo_$native_version-${revision}_amd64.deb
 ./packaging/debian/check-deb.sh "$build/$deb"
 
+# Show the debug symbol package in the log. We do not release it.
 cd "$build"
-debug="openergo-dbgsym_${version}-${revision}_amd64.ddeb"
-if [[ -f $debug ]]; then
-	dpkg-deb -I "$debug"
-	dpkg-deb -c "$debug"
+debug_deb=openergo-dbgsym_$native_version-${revision}_amd64.ddeb
+if [[ -f $debug_deb ]]; then
+	dpkg-deb -I "$debug_deb"
+	dpkg-deb -c "$debug_deb"
 fi
 
 lintian --fail-on error "$deb"

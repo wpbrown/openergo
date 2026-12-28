@@ -1,37 +1,36 @@
 #!/usr/bin/env bash
+# Build the rendered recipe with makepkg and inspect the package. Users build their
+# own from the AUR, so this package only proves that the recipe works.
+#
+# Runs on Arch as a normal user, usually through docker-run.sh. Downloads crates.
+# Expects the source archive in target/package/sources/ and the recipe from
+# render-recipe.sh in target/package/aur/. Leaves the package in target/package/aur/.
 set -Eeuo pipefail
-if ((EUID == 0)); then
-	pacman -Syu --needed --noconfirm base-devel rust alsa-lib systemd namcap git
-	useradd -m builder
-	chown builder target/package
-	exec runuser -u builder -- bash "$0"
-fi
 
-archive="target/package/sources/openergo-$BASE.tar.gz"
-packaging/arch/render-recipe.sh "$archive" "$PKGREL" target/package/aur "$TAG"
+cd -- "$(dirname -- "$0")/../.."
+source packaging/lib.sh
+
+(($# == 2)) || die "usage: packaging/arch/build-package.sh <package version> <pkgrel>"
+arch_version=$1
+pkgrel=$2
+version=$(workspace_version)
+
+# The recipe's download URL does not exist until the release is published. makepkg
+# uses a source file beside the recipe instead.
 cd target/package/aur
-ln -s "../sources/openergo-$BASE.tar.gz" .
+ln -s "../sources/openergo-$version.tar.gz" .
 makepkg -C
-makepkg --printsrcinfo | diff - .SRCINFO
-pkg="openergo-$ARCH_VERSION-$PKGREL-x86_64.pkg.tar.zst"
-pacman -Qip "$pkg"
-pacman -Qlp "$pkg"
-bsdtar -tf "$pkg" >files
-for bin in openergo openergo-client openergo-server; do
-	grep -Fx "usr/bin/$bin" files
-done
-namcap PKGBUILD "$pkg" || echo "See namcap diagnostics above"
 
-# Only the read-only builder runs pacman's version comparison.
-if [[ $CHANNEL == stable ]]; then
-	git clone --depth 1 --branch master https://aur.archlinux.org/openergo.git current
-	git -C current rev-parse HEAD >aur-head
-	current=$(awk '$1=="pkgver"{v=$3} $1=="pkgrel"{r=$3} $1=="epoch"{exit 1}
-		END{print v "-" r}' current/.SRCINFO)
-	[[ $current =~ ^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*$ ]]
-	if ! (cmp PKGBUILD current/PKGBUILD && cmp .SRCINFO current/.SRCINFO); then
-		[[ $(vercmp "$ARCH_VERSION-$PKGREL" "$current") == 1 ]]
-	fi
-else
-	echo disabled >aur-head
-fi
+# The AUR reads .SRCINFO, not PKGBUILD, so the two must agree.
+makepkg --printsrcinfo | diff - .SRCINFO || die ".SRCINFO does not match PKGBUILD"
+
+package=openergo-$arch_version-$pkgrel-x86_64.pkg.tar.zst
+pacman -Qip "$package"
+pacman -Qlp "$package"
+bsdtar -tf "$package" >files
+for program in openergo openergo-client openergo-server; do
+	grep -Fx "usr/bin/$program" files || die "package has no usr/bin/$program"
+done
+
+# namcap's findings need human judgment, so they do not fail the build.
+namcap PKGBUILD "$package" || echo "See namcap diagnostics above"

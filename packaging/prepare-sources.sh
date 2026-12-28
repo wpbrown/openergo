@@ -1,41 +1,49 @@
 #!/usr/bin/env bash
-# Export the exact release commit and the matching locked Cargo dependencies.
+# Export the two archives that every distro package is built from:
+#   openergo-X.Y.Z.tar.gz          the committed source tree
+#   openergo-X.Y.Z-vendor.tar.zst  its locked Cargo dependencies, for offline builds
+#
+# Runs in a Git checkout with cargo, GNU tar, gzip and zstd. Downloads crates.
+# Writes the archives and their .sha256 files to target/package/sources/.
 set -Eeuo pipefail
 
-die() {
-	printf 'error: %s\n' "$*" >&2
-	exit 1
-}
-
 cd -- "$(dirname -- "$0")/.."
-version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml)
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected workspace version: $version"
-[[ $# == 1 ]] || die "expected a commit or release tag"
-ref=$(git rev-parse --verify --end-of-options "$1^{commit}")
-[[ $ref == "$(git rev-parse HEAD)" ]] || die "check out $ref before exporting"
+source packaging/lib.sh
 
-out="$PWD/target/package/sources"
+(($# == 1)) || die "usage: packaging/prepare-sources.sh <commit or tag>"
+version=$(workspace_version)
+
+# The version above comes from the working tree, so it must be the exported commit.
+commit=$(git rev-parse --verify --end-of-options "$1^{commit}")
+[[ $commit == "$(git rev-parse HEAD)" ]] || die "check out $commit before exporting"
+
+out=$PWD/target/package/sources
 mkdir -p "$out"
 tmp=$(mktemp -d "$out/export.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 
-# Source0 is shared by Arch and Fedora. Omit the gzip timestamp.
+# gzip -n omits the timestamp so that repeated exports are identical.
 name=openergo-$version
-git archive --prefix="$name/" "$ref" | gzip -n >"$tmp/$name.tar.gz"
+source_archive=$name.tar.gz
+vendor_archive=$name-vendor.tar.zst
+git archive --prefix="$name/" "$commit" | gzip -n >"$tmp/$source_archive"
 
-# Vendor from the exported lockfile. Fedora unpacks this second archive
-# beside Cargo.toml and appends the generated config to the project's own.
+# Vendor from the exported lockfile, not the checkout. The package builds unpack
+# this archive over the source tree and append extra-config.toml, which points
+# Cargo at vendor/, to .cargo/config.toml.
 cd "$tmp"
-tar -xzf "$name.tar.gz"
+tar -xzf "$source_archive"
 (
 	cd "$name"
 	cargo vendor --locked vendor >extra-config.toml
 
+	# Fixed order, times and owners keep this archive reproducible too.
 	tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-		-cf - vendor extra-config.toml | zstd -3 -o "../$name-vendor.tar.zst"
+		-cf - vendor extra-config.toml |
+		zstd -3 -o "../$vendor_archive"
 )
 
-for file in "$name.tar.gz" "$name-vendor.tar.zst"; do
+for file in "$source_archive" "$vendor_archive"; do
 	sha256sum "$file" >"$file.sha256"
 	mv -- "$file" "$file.sha256" "$out/"
 done
