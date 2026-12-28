@@ -5,6 +5,7 @@ and GH_TOKEN. Always writes intent.json. Outputs submit=true if no earlier attem
 this run uploaded the SRPM, or if COPR confirms that the earlier build failed or was
 canceled. Otherwise writes that attempt's receipt.json and outputs submit=false.
 """
+from datetime import datetime
 import json
 import re
 
@@ -13,17 +14,32 @@ from release_lib.actions import env, require, set_outputs
 from release_lib.candidate import CANDIDATE_DIR, candidate_files
 
 
-def upload_step_ran(run_path, attempt):
-    """Ask GitHub whether an earlier attempt of this run started the upload step.
+def upload_jobs(run_path, attempt):
+    """Return the copr jobs that GitHub lists for an attempt and that started the upload step.
 
     This finds the copr job and its "Submit SRPM" step by name. Keep both names in
     step with release.yml, or a retry could upload a second time.
     """
-    jobs = [job for page in github.pages(f"{run_path}/attempts/{attempt}/jobs")
-            for job in page["jobs"]]
-    return any(step["name"] == "Submit SRPM" and step["conclusion"] != "skipped"
-               for job in jobs if job["name"] == "copr"
-               for step in job["steps"])
+    return [job for page in github.pages(f"{run_path}/attempts/{attempt}/jobs")
+            for job in page["jobs"]
+            if job["name"] == "copr"
+            and any(step["name"] == "Submit SRPM" and step["conclusion"] != "skipped"
+                    for step in job["steps"])]
+
+
+def carried_over(jobs, run_path, attempt):
+    """Return whether the jobs all ran in an even earlier attempt.
+
+    When only some jobs are re-run, GitHub also lists the others under the new attempt,
+    with their old steps and times. If the times are unclear, assume that the jobs ran
+    in this attempt.
+    """
+    attempt_started = github.api(f"{run_path}/attempts/{attempt}").get("run_started_at")
+    try:
+        return all(datetime.fromisoformat(job.get("started_at"))
+                   < datetime.fromisoformat(attempt_started) for job in jobs)
+    except (TypeError, ValueError):
+        return False
 
 
 def load_receipt(artifacts, attempt, intent):
@@ -58,14 +74,20 @@ def plan(manifest):
                  for artifact in page["artifacts"]}
 
     # Look for the most recent attempt that got as far as uploading.
+    ambiguous = "Ambiguous COPR upload. Inspect the previous attempt before proceeding."
+    found_carried_over = False
     for attempt in reversed(range(1, int(env["GITHUB_RUN_ATTEMPT"]))):
         has_intent = f"intent-{attempt}" in artifacts
         has_receipt = f"receipt-{attempt}" in artifacts
-        # Check the job history too, because artifacts can be deleted.
-        if not has_intent and not upload_step_ran(run_path, attempt):
-            continue
-        require(has_intent and has_receipt,
-                "Ambiguous COPR upload. Inspect the previous attempt before proceeding.")
+        if not has_intent and not has_receipt:
+            # Check the job history too, because artifacts can be deleted.
+            jobs = upload_jobs(run_path, attempt)
+            if not jobs:
+                continue
+            if carried_over(jobs, run_path, attempt):
+                found_carried_over = True
+                continue
+        require(has_intent and has_receipt, ambiguous)
         receipt = load_receipt(artifacts, attempt, intent)
         if copr.status(intent, receipt["id"]) not in ("failed", "canceled"):
             copr.RECEIPT.write_text(json.dumps(receipt))
@@ -73,6 +95,9 @@ def plan(manifest):
             return
         # COPR will not complete that build, so uploading again is safe.
         break
+    else:
+        # A job that was carried over must have run in one of the attempts.
+        require(not found_carried_over, ambiguous)
     set_outputs(submit="true")
 
 
