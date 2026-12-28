@@ -1,5 +1,5 @@
 # Build, validate and publish a release. Started by hand only. See .github/release/README.md
-# for how the jobs fit together and which names here other tools depend on.
+# for how the jobs fit together and which names here the scripts look up.
 name: Linux release
 run-name: Linux release ${{ inputs.channel }} from ${{ github.ref_name }}
 
@@ -225,8 +225,8 @@ jobs:
           SRPM_ID: ${{ needs.srpm.outputs.artifact_id }}
           ARCH_ID: ${{ needs.arch.outputs.artifact_id }}
           GH_TOKEN: ${{ github.token }}
-      # The maintainer's release tool reads the digest from this step's name, and finds
-      # the artifact by its name.
+      # The digest is in the names of this step and its artifact, so that it can be
+      # read before approving the publishing jobs.
       - name: Manifest ${{ steps.check.outputs.digest }}
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

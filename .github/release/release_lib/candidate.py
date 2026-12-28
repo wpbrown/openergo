@@ -1,8 +1,7 @@
 """The release candidate: its versions, its files and the manifest that lists them.
 
-The maintainer reviews the manifest before approving the publishing jobs, and every
-publisher checks its files against it. Its keys are read by tools outside this repository
-and must not change.
+The manifest is for review before approving the publishing jobs, and every publisher
+checks its files against it.
 
 The manifest grows in steps. release_metadata() gives the versions and destinations.
 validate.py adds the artifact IDs, file digests and public names, and saves it. The
@@ -158,8 +157,7 @@ def load_verified_manifest(groups):
     """Download the manifest and some groups of its files, and check them all.
 
     Reads MANIFEST_ID, the manifest's artifact ID, and MANIFEST_SHA256. Both come from
-    the validate job. GitHub's approval does not include the digest. The maintainer's
-    private release tool checks the manifest against it before approving.
+    the validate job. GitHub's approval does not include the digest, so it is checked here.
     """
     github.download_artifact(env["MANIFEST_ID"], ["manifest.json"], CANDIDATE_DIR)
     path = CANDIDATE_DIR / "manifest.json"

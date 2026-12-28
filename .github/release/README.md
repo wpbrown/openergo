@@ -42,9 +42,8 @@ SHA-256 of every file from the build jobs. The validate job passes the manifest'
 digest to the publishing jobs. Each one downloads the manifest again, checks that digest,
 and checks its files against the manifest.
 
-GitHub's `release` environment approves a job, not a digest. The owner's private release
-tool covers that gap. Before approving, it checks the manifest against the digest from
-the validate job and shows it to the owner.
+GitHub's `release` environment approves a job, not a digest, so each publisher verifies
+the digest itself.
 
 The `.sha256` files on GitHub are generated at publication and are not in the manifest.
 
@@ -63,13 +62,7 @@ against uploading to COPR twice only covers the attempts of one run.
 
 ## Names that must not change
 
-These names are looked up by the scripts, or by the owner's private release tool:
+The scripts look up these names:
 
-- the workflow path `.github/workflows/release.yml` and its inputs `channel`, `revision`
-  and `pkgrel`
-- the jobs `prepare`, `deb`, `arch`, `srpm`, `fedora-44`, `fedora-45`, `validate`,
-  `github`, `copr` and `aur`
-- the steps `Submit SRPM` and `Manifest <sha256>`
-- the artifacts `manifest-<sha256>`, `intent-<attempt>` and `receipt-<attempt>`
-- the environment `release`
-- the keys in `manifest.json`, `intent.json` and `receipt.json`
+- the `copr` job and its `Submit SRPM` step
+- the artifacts `intent-<attempt>` and `receipt-<attempt>`
