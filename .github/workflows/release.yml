@@ -260,7 +260,7 @@ jobs:
       - run: python3 .github/release/check_public_asset.py aur
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: .github/release/publish-aur.sh
+      - run: python3 .github/release/publish_aur.py
         env:
           AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
           AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}
