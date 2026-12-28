@@ -1,8 +1,15 @@
 name: Linux release
+run-name: Linux release ${{ inputs.channel }} from ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: Release channel
+        type: choice
+        options: [rc, stable]
+        default: rc
+        required: true
       revision:
         description: Positive Debian revision
         default: '1'
@@ -21,6 +28,7 @@ permissions:
   actions: read
 
 env:
+  CHANNEL: ${{ inputs.channel }}
   REVISION: ${{ inputs.revision }}
   PKGREL: ${{ inputs.pkgrel }}
   AUR_ENABLED: ${{ vars.AUR_ENABLED == 'true' }}
@@ -244,7 +252,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'wpbrown/openergo' && github.ref_type == 'branch' &&
       github.actor_id == '5326080' && github.triggering_actor == 'wpbrown' &&
-      github.ref == 'refs/heads/master' && needs.validate.outputs.aur == 'true'
+      inputs.channel == 'stable' && needs.validate.outputs.aur == 'true'
     runs-on: ubuntu-24.04
     environment: release
     env: *publisher

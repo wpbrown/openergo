@@ -67,7 +67,9 @@ def metadata(tag):
         require(re.fullmatch("[1-9][0-9]*", env[field]), f"Bad {field}")
     ref = env["GITHUB_REF"]
     require(ref.startswith("refs/heads/") and not ref.startswith("refs/heads/refs/"), "Expected branch")
-    stable = ref == "refs/heads/master"
+    channel = env["CHANNEL"]
+    require(channel in ("rc", "stable"), "Expected rc or stable channel")
+    stable = channel == "stable"
     if tag is None:
         tags = subprocess.check_output(["git", "tag"], text=True).splitlines()
         require(ref.removeprefix("refs/heads/") not in tags, "Ambiguous branch")
@@ -77,7 +79,7 @@ def metadata(tag):
     arch = tag[1:].replace("-rc.", "rc")
     package = arch.replace("rc", "~rc")
     return dict(schema=1, run=env["GITHUB_RUN_ID"], sha=env["GITHUB_SHA"], ref=ref, tag=tag,
-                base=base, arch=arch, pkgrel=env["PKGREL"], package=package,
+                channel=channel, base=base, arch=arch, pkgrel=env["PKGREL"], package=package,
                 revision=env["REVISION"], rpm_release="1", fedora=[44, 45],
                 github="stable" if stable else "prerelease",
                 copr="openergo" if stable else "openergo-preview",
