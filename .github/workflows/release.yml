@@ -55,7 +55,7 @@ jobs:
         run: ./packaging/prepare-sources.sh "$GITHUB_SHA"
       - name: Upload the archives
         id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sources-${{ github.run_attempt }}
           path: |
@@ -90,7 +90,7 @@ jobs:
         run: ./packaging/debian/build-release.sh "$NATIVE_VERSION"
       - name: Upload the DEB
         id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deb-${{ github.run_attempt }}
           path: target/package/*.deb
@@ -127,7 +127,7 @@ jobs:
         run: ./packaging/arch/docker-run.sh compare-with-aur.sh "$CHANNEL" "$ARCH_VERSION"
       - name: Upload the recipe
         id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: arch-${{ github.run_attempt }}
           path: |
@@ -161,7 +161,7 @@ jobs:
         run: ./packaging/fedora/docker-srpm.sh 44 "$NATIVE_VERSION"
       - name: Upload the SRPM
         id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: srpm-${{ github.run_attempt }}
           path: target/package/sources/*.src.rpm
@@ -229,7 +229,7 @@ jobs:
       # the artifact by its name.
       - name: Manifest ${{ steps.check.outputs.digest }}
         id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: manifest-${{ steps.check.outputs.digest }}
           path: manifest.json
@@ -285,7 +285,7 @@ jobs:
           COPR_OWNER: ${{ vars.COPR_OWNER }}
       - name: Save the upload intent
         if: steps.plan.outputs.submit == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: intent-${{ github.run_attempt }}
           path: intent.json
@@ -300,7 +300,7 @@ jobs:
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
       - name: Save the upload receipt
         if: steps.plan.outputs.submit == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: receipt-${{ github.run_attempt }}
           path: receipt.json
