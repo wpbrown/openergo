@@ -1,11 +1,12 @@
 # Install Openergo on Fedora
 
-Use the x86_64 RPM built for your Fedora release. For a local build, run
-the following commands in the directory containing the main RPM. Adjust
-the version and release as needed.
+Openergo is published for x86_64 Fedora 44 and 45 through the
+[wpbrown/openergo COPR project](https://copr.fedorainfracloud.org/coprs/wpbrown/openergo/).
+Enable the project, install the package and start the system units.
 
 ```sh
-sudo dnf install "./openergo-0.3.2-1.fc$(rpm -E %fedora).x86_64.rpm"
+sudo dnf copr enable wpbrown/openergo
+sudo dnf install openergo
 sudo systemctl enable --now openergo.socket openergo.service
 systemctl status openergo.socket openergo.service
 ```
@@ -43,9 +44,20 @@ SELinux audit messages if access fails.
 User settings go in `~/.config/openergo/client.toml`.
 See the [configuration reference](config-reference.md).
 
+## Release candidates
+
+To test release candidates, also enable the preview project. Keep the stable
+project enabled, because the preview project never receives stable releases.
+
+```sh
+sudo dnf copr enable wpbrown/openergo-preview
+sudo dnf upgrade
+```
+
 ## Upgrades and removal
 
-After updating, review any `.rpmnew` config and restart the client with
+`sudo dnf upgrade` brings Openergo updates with the rest of the system. After
+updating, review any `.rpmnew` config and restart the client with
 `systemctl --user restart openergo-client.service`. Before removing the
 package, run `systemctl --user disable --now openergo-client.service`
 for each enrolled user. Then run `sudo dnf remove openergo`. Edited

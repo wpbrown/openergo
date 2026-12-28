@@ -3,11 +3,11 @@
 Use the same amd64 package on Ubuntu 24.04, Ubuntu 26.04 and Debian 13.
 Download the main `.deb` and its matching `.deb.sha256` from the
 [release page](https://github.com/wpbrown/openergo/releases).
-Run these commands from the download directory, replacing the example
-filename with the version you downloaded.
+Run these commands from the download directory. Replace `VERSION` with the
+version in the name of the file you downloaded.
 
 ```sh
-deb=openergo_0.3.2-1_amd64.deb
+deb=openergo_VERSION-1_amd64.deb
 sha256sum -c "$deb.sha256"
 sudo apt install "./$deb"
 systemctl status openergo.socket openergo.service

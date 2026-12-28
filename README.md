@@ -107,8 +107,9 @@ Continue with [Enable the client](#enable-the-client).
 
 ### Fedora
 
-See [Fedora installation](docs/fedora-install.md) for local x86_64 RPMs
-on Fedora 44 and 45. Enable the system units before enrolling a user.
+Follow the [Fedora installation instructions](docs/fedora-install.md) to install
+from the COPR project `wpbrown/openergo` on x86_64 Fedora 44 and 45. Enable the
+system units before enrolling a user.
 
 ### Arch Linux
 
