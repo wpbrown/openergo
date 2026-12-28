@@ -42,7 +42,7 @@ mkdir -p -- "$out"
 tmp=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 
-# candidate.py in .github/release renders the same template to check this result.
+# .github/release/release_lib/candidate.py renders the same template to check this.
 sed \
 	-e "s/@TAG@/$tag/g" \
 	-e "s/@UPSTREAM@/$version/g" \
