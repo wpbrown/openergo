@@ -2,8 +2,9 @@
 # Run one of the scripts in this directory in an Arch container, for example:
 #   packaging/arch/docker-run.sh build-package.sh 0.4.0 1
 #
-# Runs on the host with Docker. The repository is mounted, so results land in the
-# checkout. The scripts need the network for makepkg's crates and the public AUR.
+# Runs on the host with Docker. The scripts can read the whole repository but write
+# only to target/package/aur/, which this creates. They need the network for makepkg's
+# crates and the public AUR.
 set -Eeuo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
@@ -17,4 +18,10 @@ shift
 # Docker reuses the cached image after the first script.
 image=openergo-arch-builder
 docker build --build-arg BUILDER_UID="$(id -u)" --tag "$image" packaging/arch
-docker run --rm --volume "$PWD:/repo" --workdir /repo "$image" "$script" "$@"
+
+# makepkg runs build scripts from third-party crates. Mount the repository read-only,
+# so that they cannot change the scripts that later steps run from it.
+out=target/package/aur
+mkdir -p "$out"
+docker run --rm --volume "$PWD:/repo:ro" --volume "$PWD/$out:/repo/$out" \
+	--workdir /repo "$image" "$script" "$@"

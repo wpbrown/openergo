@@ -2,7 +2,8 @@
 # Render the AUR recipe, PKGBUILD and .SRCINFO, for one source archive.
 #
 # Runs on Arch as a normal user, usually through docker-run.sh. Expects the archive's
-# .sha256 file beside it. Writes both files to the output directory.
+# .sha256 file beside it. Writes both files to the output directory, which must be
+# target/package/aur when run through docker-run.sh.
 # The tag is the GitHub release that will host the archive. It defaults to vX.Y.Z.
 set -Eeuo pipefail
 
