@@ -1,6 +1,6 @@
 """Publish the approved files as a GitHub release.
 
-Runs in the github job, after the maintainer approves the manifest. Reads MANIFEST_ID,
+Runs in the github job, after the maintainer approves that job. Reads MANIFEST_ID,
 MANIFEST_SHA256 and GH_TOKEN, which can write to the repository here.
 
 The release is prepared as a draft, so nobody sees it half uploaded. If a run stops

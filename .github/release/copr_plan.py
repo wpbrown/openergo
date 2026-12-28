@@ -1,8 +1,9 @@
-"""Decide whether to upload the SRPM to COPR, so that a re-run never uploads twice.
+"""Decide whether to upload the SRPM to COPR, so that a re-run does not repeat an upload.
 
 Runs in the copr job after check_public_asset.py. Reads COPR_OWNER, MANIFEST_SHA256
-and GH_TOKEN. Writes intent.json and outputs submit=true, or finds an earlier attempt's
-upload, writes its receipt.json and outputs submit=false.
+and GH_TOKEN. Always writes intent.json. Outputs submit=true if no earlier attempt of
+this run uploaded the SRPM, or if COPR confirms that the earlier build failed. Otherwise
+writes that attempt's receipt.json and outputs submit=false.
 """
 import json
 import re

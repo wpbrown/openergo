@@ -1,7 +1,12 @@
 """The release candidate: its versions, its files and the manifest that lists them.
 
-The manifest is what the maintainer approves. Every publisher checks its files
-against it. Its keys are read by tools outside this repository and must not change.
+The maintainer reviews the manifest before approving the publishing jobs, and every
+publisher checks its files against it. Its keys are read by tools outside this repository
+and must not change.
+
+The manifest grows in steps. release_metadata() gives the versions and destinations.
+validate.py adds the artifact IDs, file digests and public names, and saves it. The
+publishers load it again with load_verified_manifest().
 """
 import hashlib
 import json
@@ -90,7 +95,10 @@ def release_metadata(tag):
 
 
 def candidate_files(manifest):
-    """Return the file names in each build job's artifact."""
+    """Return the file names in each build job's artifact.
+
+    The order within a group matters, because callers take the first name.
+    """
     source = f'openergo-{manifest["base"]}'
     native_version = manifest["package"]
     revision = int(manifest["revision"])
@@ -134,8 +142,8 @@ def check_recipe(manifest):
     """Check the downloaded AUR recipe against the manifest.
 
     packaging/arch/render-recipe.sh already rendered PKGBUILD from the same template.
-    Rendering it again here is deliberate. That script ran in a container alongside
-    third-party build code, so its output is not taken on trust.
+    Rendering it again here is deliberate. The rendered recipe sat in a directory that
+    third-party build code can write to, so it is not taken on trust.
     """
     source = candidate_files(manifest)["sources"][0]
     source_sha256 = manifest["files"][source]
@@ -171,10 +179,11 @@ def check_recipe(manifest):
 
 
 def load_verified_manifest(groups):
-    """Download the approved manifest and some groups of its files, and check them all.
+    """Download the manifest and some groups of its files, and check them all.
 
     Reads MANIFEST_ID, the manifest's artifact ID, and MANIFEST_SHA256. Both come from
-    the validate job, and the maintainer saw the same digest at approval.
+    the validate job. GitHub's approval does not include the digest. The maintainer's
+    private release tool checks the manifest against it before approving.
     """
     github.download_artifact(env["MANIFEST_ID"], ["manifest.json"], CANDIDATE_DIR)
     path = CANDIDATE_DIR / "manifest.json"

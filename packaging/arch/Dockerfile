@@ -1,5 +1,8 @@
 # Arch build image. Arch is a rolling release, so upgrade the base image to the
-# packages users have today. A cached image goes stale. Rebuild it with --no-cache.
+# packages users have today. A cached image goes stale. To rebuild it, run this from the
+# repository root:
+#   docker build --no-cache --build-arg BUILDER_UID="$(id -u)" \
+#       --tag openergo-arch-builder packaging/arch
 FROM archlinux:base
 RUN pacman -Syu --needed --noconfirm \
         alsa-lib \

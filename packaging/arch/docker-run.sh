@@ -15,7 +15,8 @@ script=packaging/arch/$1
 shift
 [[ -x $script ]] || die "no such script: $script"
 
-# Docker reuses the cached image after the first script.
+# Docker reuses the cached image after the first script. The Dockerfile says how to
+# rebuild a stale one.
 image=openergo-arch-builder
 docker build --build-arg BUILDER_UID="$(id -u)" --tag "$image" packaging/arch
 

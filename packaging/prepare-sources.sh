@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Export the two archives that every distro package is built from:
-#   openergo-X.Y.Z.tar.gz          the committed source tree
-#   openergo-X.Y.Z-vendor.tar.zst  its locked Cargo dependencies, for offline builds
+# Export the archives that the distro packages are built from:
+#   openergo-X.Y.Z.tar.gz          the committed source tree, for every package
+#   openergo-X.Y.Z-vendor.tar.zst  its locked Cargo dependencies, for the offline DEB
+#                                  and Fedora builds. The Arch recipe downloads them.
 #
 # Runs in a Git checkout with cargo, GNU tar, gzip and zstd. Downloads crates.
 # Writes the archives and their .sha256 files to target/package/sources/.

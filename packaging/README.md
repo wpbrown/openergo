@@ -7,7 +7,7 @@ Choosing versions and publishing is the job of [`.github/release`](../.github/re
 | Path | Contents |
 | --- | --- |
 | `lib.sh` | Helpers and version checks used by the other scripts |
-| `prepare-sources.sh` | Exports the source and vendored crates that all release packages are built from |
+| `prepare-sources.sh` | Exports the source that all release packages are built from, and vendored crates for offline builds |
 | `linux/` | `make build`, `make stage` and `make install`, one script each |
 | `linux/files/` | systemd units, udev rule, groups, man pages and default configuration |
 | `debian/` | Builds the DEB for Debian and Ubuntu. `debian/debian/` is the metadata directory that dpkg requires |
@@ -25,6 +25,9 @@ prepare-sources.sh ── source and vendor archives
   └─ arch/docker-run.sh ── render-recipe.sh ── build-package.sh ── compare-with-aur.sh
 ```
 
+The DEB and Fedora builds are offline and use both archives. The Arch recipe uses only
+the source archive, and cargo downloads the crates.
+
 All three packages run `make stage`, which copies built programs and the files in
 `linux/files/` into a staging directory. The Arch recipe and Fedora spec compile
 with cargo directly. The DEB uses `make build`.
@@ -37,8 +40,10 @@ Arch. The source archive is always named after the plain version, `0.4.0`.
 
 ## Running it locally
 
-Everything is written to `target/package/`. The exported commit must be checked out,
-and uncommitted changes are not included. Run these from the repository root.
+Everything is written to `target/package/`. Run these from the repository root, in a
+clean checkout of the commit to package. The source archive leaves out uncommitted
+changes, but the version, the scripts and the Arch template are read from the checkout,
+so a modified checkout can give a mixed result.
 
 ```sh
 ./packaging/prepare-sources.sh HEAD
@@ -47,10 +52,12 @@ and uncommitted changes are not included. Run these from the repository root.
 ./packaging/fedora/docker-srpm.sh 44 0.4.0
 ./packaging/fedora/docker-rebuild.sh 44 0.4.0
 
-# Arch. Needs Docker. Remove target/package/aur before repeating this.
+# Arch. Needs Docker. Remove target/package/aur before repeating this. The build image
+# is cached and goes stale. packaging/arch/Dockerfile says how to rebuild it.
 ./packaging/arch/docker-run.sh render-recipe.sh \
     target/package/sources/openergo-0.4.0.tar.gz 1 target/package/aur
 ./packaging/arch/docker-run.sh build-package.sh 0.4.0 1
+# This fails if the AUR already has 0.4.0-1 with a different recipe, as it should.
 ./packaging/arch/docker-run.sh compare-with-aur.sh stable 0.4.0 1
 
 # Debian. Needs a disposable Ubuntu 24.04 machine with rustup.
