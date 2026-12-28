@@ -1,7 +1,7 @@
 pkgname=openergo
 _upstream=@UPSTREAM@
 pkgver=@VERSION@
-pkgrel=@PKGREL@
+pkgrel=1
 pkgdesc='Keyboard and mouse usage tracker and break reminders'
 arch=('x86_64')
 url='https://github.com/wpbrown/openergo'

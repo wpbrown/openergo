@@ -19,7 +19,6 @@ def main():
     manifest["files"] = download_candidate(manifest, groups)
     manifest["github_assets"] = github_asset_names(manifest)
     manifest["public"] = list(manifest["github_assets"])
-    manifest["upgrade_test_only"] = groups["deb"][1]
     check_recipe(manifest)
 
     path = Path("manifest.json")

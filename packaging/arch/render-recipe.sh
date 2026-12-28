@@ -10,14 +10,12 @@ set -Eeuo pipefail
 # shellcheck source=packaging/lib.sh
 source "$(dirname -- "$0")/../lib.sh"
 
-(($# == 3 || $# == 4)) ||
-	die "usage: packaging/arch/render-recipe.sh <source.tar.gz> <pkgrel> <output directory> [tag]"
+(($# == 2 || $# == 3)) ||
+	die "usage: packaging/arch/render-recipe.sh <source.tar.gz> <output directory> [tag]"
 archive=$(realpath -e -- "$1")
-pkgrel=$2
-out=$(realpath -m -- "$3")
+out=$(realpath -m -- "$2")
 template=$(realpath -e -- "$(dirname -- "$0")/PKGBUILD.in")
 
-[[ $pkgrel =~ ^[1-9][0-9]*$ ]] || die "pkgrel must be a positive integer"
 archive_name=${archive##*/}
 [[ $archive_name =~ ^openergo-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz$ ]] ||
 	die "expected openergo-<version>.tar.gz"
@@ -25,7 +23,7 @@ version=${BASH_REMATCH[1]}
 
 # Arch versions cannot contain "-". Tag v0.4.0-rc.2 becomes 0.4.0rc2, which pacman
 # sorts before 0.4.0.
-tag=${4:-v$version}
+tag=${3:-v$version}
 if [[ $tag == "v$version" ]]; then
 	arch_version=$version
 elif [[ $tag =~ ^"v$version"-rc\.([1-9][0-9]*)$ ]]; then
@@ -43,12 +41,10 @@ mkdir -p -- "$out"
 tmp=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 
-# .github/release/release_lib/candidate.py renders the same template to check this.
 sed \
 	-e "s/@TAG@/$tag/g" \
 	-e "s/@UPSTREAM@/$version/g" \
 	-e "s/@VERSION@/$arch_version/g" \
-	-e "s/@PKGREL@/$pkgrel/g" \
 	-e "s/@SHA256@/$digest/g" \
 	"$template" >"$tmp/PKGBUILD"
 

@@ -11,10 +11,9 @@ set -Eeuo pipefail
 cd -- "$(dirname -- "$0")/../.."
 source packaging/lib.sh
 
-(($# == 3)) ||
-	die "usage: packaging/arch/compare-with-aur.sh <rc|stable> <package version> <pkgrel>"
+(($# == 2)) || die "usage: packaging/arch/compare-with-aur.sh <rc|stable> <package version>"
 channel=$1
-candidate=$2-$3
+candidate=$2-1
 cd target/package/aur
 
 # Release candidates never go to the AUR.

@@ -4,27 +4,34 @@
 #
 # Runs on Arch as a normal user, usually through docker-run.sh. Downloads crates.
 # Expects the source archive in target/package/sources/ and the recipe from
-# render-recipe.sh in target/package/aur/. Leaves the package in target/package/aur/.
+# render-recipe.sh in target/package/aur/. Writes nothing there. The package is
+# inspected in the log and then discarded.
 set -Eeuo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
 source packaging/lib.sh
 
-(($# == 2)) || die "usage: packaging/arch/build-package.sh <package version> <pkgrel>"
+(($# == 1)) || die "usage: packaging/arch/build-package.sh <package version>"
 arch_version=$1
-pkgrel=$2
 version=$(workspace_version)
+
+# Build in a copy, because the build runs code from third-party crates. docker-run.sh
+# also mounts the recipe read-only here.
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cp target/package/aur/{PKGBUILD,.SRCINFO} "$tmp/"
 
 # The recipe's download URL does not exist until the release is published. makepkg
 # uses a source file beside the recipe instead.
-cd target/package/aur
-ln -s "../sources/openergo-$version.tar.gz" .
-makepkg -C
+ln -s "$PWD/target/package/sources/openergo-$version.tar.gz" "$tmp/"
+cd "$tmp"
 
 # The AUR reads .SRCINFO, not PKGBUILD, so the two must agree.
 makepkg --printsrcinfo | diff - .SRCINFO || die ".SRCINFO does not match PKGBUILD"
 
-package=openergo-$arch_version-$pkgrel-x86_64.pkg.tar.zst
+makepkg
+
+package=openergo-$arch_version-1-x86_64.pkg.tar.zst
 pacman -Qip "$package"
 pacman -Qlp "$package"
 bsdtar -tf "$package" >files

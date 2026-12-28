@@ -99,7 +99,7 @@ def push_recipe(repo, git_env):
         git("add", "--", *RECIPE_FILES)
         manifest = json.loads((CANDIDATE_DIR / "manifest.json").read_bytes())
         git("-c", f'user.name={env["AUR_GIT_NAME"]}', "-c", f'user.email={env["AUR_GIT_EMAIL"]}',
-            "commit", "-m", f'Update openergo to {manifest["arch"]}-{manifest["pkgrel"]}')
+            "commit", "-m", f'Update openergo to {manifest["arch"]}')
 
         require(remote_head() == checked_head, "The AUR changed before the push")
         git("push", "origin", "HEAD:master")

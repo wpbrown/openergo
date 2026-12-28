@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run one of the scripts in this directory in an Arch container, for example:
-#   packaging/arch/docker-run.sh build-package.sh 0.4.0 1
+#   packaging/arch/docker-run.sh build-package.sh 0.4.0
 #
 # Runs on the host with Docker. The scripts can read the whole repository but write
-# only to target/package/aur/, which this creates. They need the network for makepkg's
-# crates and the public AUR.
+# only to target/package/aur/, which this creates. build-package.sh cannot write even
+# there. They need the network for makepkg's crates and the public AUR.
 set -Eeuo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
@@ -20,9 +20,10 @@ shift
 image=openergo-arch-builder
 docker build --build-arg BUILDER_UID="$(id -u)" --tag "$image" packaging/arch
 
-# makepkg runs build scripts from third-party crates. Mount the repository read-only,
-# so that they cannot change the scripts that later steps run from it.
+# build-package.sh runs build scripts from third-party crates. Give it only a read-only
+# repository, so that they cannot change the recipe or the scripts that later steps run.
 out=target/package/aur
 mkdir -p "$out"
-docker run --rm --volume "$PWD:/repo:ro" --volume "$PWD/$out:/repo/$out" \
-	--workdir /repo "$image" "$script" "$@"
+volumes=(--volume "$PWD:/repo:ro")
+[[ $script == */build-package.sh ]] || volumes+=(--volume "$PWD/$out:/repo/$out")
+docker run --rm "${volumes[@]}" --workdir /repo "$image" "$script" "$@"

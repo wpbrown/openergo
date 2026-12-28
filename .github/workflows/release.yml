@@ -12,14 +12,6 @@ on:
         options: [rc, stable]
         default: rc
         required: true
-      revision:
-        description: Positive Debian revision
-        default: '1'
-        required: true
-      pkgrel:
-        description: Positive Arch revision
-        default: '1'
-        required: true
 
 # One release at a time, because each picks the next free tag.
 concurrency:
@@ -30,22 +22,12 @@ permissions:
   contents: read
   actions: read
 
-# Every job uses the inputs to work out the release's versions and file names.
+# Every job uses the channel to work out the release's versions and file names.
 env:
   CHANNEL: ${{ inputs.channel }}
-  REVISION: ${{ inputs.revision }}
-  PKGREL: ${{ inputs.pkgrel }}
 
 jobs:
   prepare:
-    # Only the owner can release. The publishing jobs repeat this check, because a job
-    # can be re-run on its own by someone else.
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.repository == 'wpbrown/openergo' &&
-      github.ref_type == 'branch' &&
-      github.actor_id == '5326080' &&
-      github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
     env:
       # Keep in step with DEB_RUST_TOOLCHAIN in packaging/lib.sh, which builds the DEBs.
@@ -104,9 +86,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Install build dependencies
         run: ./packaging/debian/install-build-deps.sh
-      - name: Build and check both DEB revisions
-        run: ./packaging/debian/build-release.sh "$REVISION" "$NATIVE_VERSION"
-      - name: Upload the DEBs
+      - name: Build and check the DEB
+        run: ./packaging/debian/build-release.sh "$NATIVE_VERSION"
+      - name: Upload the DEB
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -138,11 +120,11 @@ jobs:
       - name: Render the AUR recipe
         run: |
           ./packaging/arch/docker-run.sh render-recipe.sh \
-            "target/package/sources/openergo-$VERSION.tar.gz" "$PKGREL" target/package/aur "$TAG"
+            "target/package/sources/openergo-$VERSION.tar.gz" target/package/aur "$TAG"
       - name: Build and inspect the package
-        run: ./packaging/arch/docker-run.sh build-package.sh "$ARCH_VERSION" "$PKGREL"
+        run: ./packaging/arch/docker-run.sh build-package.sh "$ARCH_VERSION"
       - name: Compare with the published AUR recipe
-        run: ./packaging/arch/docker-run.sh compare-with-aur.sh "$CHANNEL" "$ARCH_VERSION" "$PKGREL"
+        run: ./packaging/arch/docker-run.sh compare-with-aur.sh "$CHANNEL" "$ARCH_VERSION"
       - name: Upload the recipe
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -257,12 +239,6 @@ jobs:
   # The "release" environment makes each job from here on wait for the owner's approval.
   github:
     needs: validate
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.repository == 'wpbrown/openergo' &&
-      github.ref_type == 'branch' &&
-      github.actor_id == '5326080' &&
-      github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -284,12 +260,6 @@ jobs:
 
   copr:
     needs: [validate, github]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.repository == 'wpbrown/openergo' &&
-      github.ref_type == 'branch' &&
-      github.actor_id == '5326080' &&
-      github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
     environment: release
     env:
@@ -341,14 +311,7 @@ jobs:
 
   aur:
     needs: [validate, github]
-    # The owner check, for stable releases only.
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.repository == 'wpbrown/openergo' &&
-      github.ref_type == 'branch' &&
-      github.actor_id == '5326080' &&
-      github.triggering_actor == 'wpbrown' &&
-      inputs.channel == 'stable'
+    if: inputs.channel == 'stable'
     runs-on: ubuntu-24.04
     environment: release
     env:

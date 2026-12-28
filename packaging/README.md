@@ -20,10 +20,14 @@ Each script starts with a comment on where it runs, what it needs and what it wr
 
 ```
 prepare-sources.sh ── source and vendor archives
-  ├─ debian/build-release.sh ── two DEB revisions, built on Ubuntu 24.04
+  ├─ debian/build-release.sh ── DEB, built on Ubuntu 24.04
   ├─ fedora/docker-srpm.sh ── SRPM ── fedora/docker-rebuild.sh ── test RPM, discarded
   └─ arch/docker-run.sh ── render-recipe.sh ── build-package.sh ── compare-with-aur.sh
 ```
+
+The Fedora and Arch test packages are discarded, because COPR and AUR users build their
+own. The Arch build runs in a container that cannot write to the repository, including
+the recipe in `target/package/aur/`.
 
 The DEB and Fedora builds are offline and use both archives. The Arch recipe uses only
 the source archive, and cargo downloads the crates.
@@ -55,14 +59,14 @@ so a modified checkout can give a mixed result.
 # Arch. Needs Docker. Remove target/package/aur before repeating this. The build image
 # is cached and goes stale. packaging/arch/Dockerfile says how to rebuild it.
 ./packaging/arch/docker-run.sh render-recipe.sh \
-    target/package/sources/openergo-0.4.0.tar.gz 1 target/package/aur
-./packaging/arch/docker-run.sh build-package.sh 0.4.0 1
+    target/package/sources/openergo-0.4.0.tar.gz target/package/aur
+./packaging/arch/docker-run.sh build-package.sh 0.4.0
 # This fails if the AUR already has 0.4.0-1 with a different recipe, as it should.
-./packaging/arch/docker-run.sh compare-with-aur.sh stable 0.4.0 1
+./packaging/arch/docker-run.sh compare-with-aur.sh stable 0.4.0
 
 # Debian. Needs a disposable Ubuntu 24.04 machine with rustup.
 ./packaging/debian/install-build-deps.sh
-./packaging/debian/build-release.sh 1 0.4.0
+./packaging/debian/build-release.sh 0.4.0
 ```
 
 To package the checkout as it is, without exporting it, use

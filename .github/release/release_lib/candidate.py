@@ -53,8 +53,6 @@ def release_metadata(tag):
     version = cargo["workspace"]["package"]["version"]
     require(re.fullmatch(r"(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}", version, re.ASCII),
             "Bad version")
-    for name in ("REVISION", "PKGREL"):
-        require(re.fullmatch("[1-9][0-9]*", env[name]), f"Bad {name}")
 
     ref = env["GITHUB_REF"]
     require(ref.startswith("refs/heads/"), "Expected branch")
@@ -83,9 +81,7 @@ def release_metadata(tag):
         "channel": channel,
         "base": version,
         "arch": arch_version,
-        "pkgrel": env["PKGREL"],
         "package": native_version,
-        "revision": env["REVISION"],
         "rpm_release": "1",
         "fedora": [44, 45],
         "github": "stable" if stable else "prerelease",
@@ -101,12 +97,9 @@ def candidate_files(manifest):
     """
     source = f'openergo-{manifest["base"]}'
     native_version = manifest["package"]
-    revision = int(manifest["revision"])
     return {
         "sources": [f"{source}.tar.gz", f"{source}-vendor.tar.zst"],
-        # The second revision is never published. It is for testing upgrades.
-        "deb": [f"openergo_{native_version}-{revision}_amd64.deb",
-                f"openergo_{native_version}-{revision + 1}_amd64.deb"],
+        "deb": [f"openergo_{native_version}-1_amd64.deb"],
         "srpm": [f"openergo-{native_version}-1.fc44.src.rpm"],
         "arch": ["PKGBUILD", ".SRCINFO", "aur-head"],
     }
@@ -139,12 +132,7 @@ def download_candidate(manifest, groups):
 
 
 def check_recipe(manifest):
-    """Check the downloaded AUR recipe against the manifest.
-
-    packaging/arch/render-recipe.sh already rendered PKGBUILD from the same template.
-    Rendering it again here is deliberate. The rendered recipe sat in a directory that
-    third-party build code can write to, so it is not taken on trust.
-    """
+    """Check that the downloaded AUR recipe is for this release."""
     source = candidate_files(manifest)["sources"][0]
     source_sha256 = manifest["files"][source]
     source_url = f'https://github.com/{github.REPO}/releases/download/{manifest["tag"]}/{source}'
@@ -152,25 +140,13 @@ def check_recipe(manifest):
     srcinfo = [line.strip() for line in (CANDIDATE_DIR / ".SRCINFO").read_text().splitlines()]
     expected_fields = {
         "pkgver": manifest["arch"],
-        "pkgrel": manifest["pkgrel"],
+        "pkgrel": "1",
         "source": source_url,
         "sha256sums": source_sha256,
     }
     for key, value in expected_fields.items():
         found = [line for line in srcinfo if line.startswith(f"{key} = ")]
         require(found == [f"{key} = {value}"], f"Bad .SRCINFO {key}")
-
-    recipe = Path("packaging/arch/PKGBUILD.in").read_text()
-    placeholders = {
-        "@TAG@": manifest["tag"],
-        "@UPSTREAM@": manifest["base"],
-        "@VERSION@": manifest["arch"],
-        "@PKGREL@": manifest["pkgrel"],
-        "@SHA256@": source_sha256,
-    }
-    for placeholder, value in placeholders.items():
-        recipe = recipe.replace(placeholder, value)
-    require(recipe == (CANDIDATE_DIR / "PKGBUILD").read_text(), "Wrong recipe")
 
     # packaging/arch/compare-with-aur.sh records the AUR commit it compared with.
     aur_head = (CANDIDATE_DIR / "aur-head").read_text().strip()
