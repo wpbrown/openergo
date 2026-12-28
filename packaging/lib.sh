@@ -2,6 +2,8 @@
 # Helpers shared by the packaging scripts.
 
 # The compiler for the released DEBs. Fedora and Arch use their distro's Rust.
+# Keep in step with RUSTUP_TOOLCHAIN in .github/workflows/release.yml, which exports
+# the source and vendor archives.
 # shellcheck disable=SC2034
 readonly DEB_RUST_TOOLCHAIN=1.100.1
 

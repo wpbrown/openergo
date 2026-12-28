@@ -173,12 +173,12 @@ def check_recipe(manifest):
 def load_verified_manifest(groups):
     """Download the approved manifest and some groups of its files, and check them all.
 
-    Reads MANIFEST_ID, the manifest's artifact ID, and EXPECTED, its SHA-256. Both
-    come from the validate job, and the maintainer saw the same digest at approval.
+    Reads MANIFEST_ID, the manifest's artifact ID, and MANIFEST_SHA256. Both come from
+    the validate job, and the maintainer saw the same digest at approval.
     """
     github.download_artifact(env["MANIFEST_ID"], ["manifest.json"], CANDIDATE_DIR)
     path = CANDIDATE_DIR / "manifest.json"
-    require(sha256_file(path) == env["EXPECTED"], "Manifest digest mismatch")
+    require(sha256_file(path) == env["MANIFEST_SHA256"], "Manifest digest mismatch")
     manifest = json.loads(path.read_bytes())
 
     for key, value in release_metadata(manifest["tag"]).items():

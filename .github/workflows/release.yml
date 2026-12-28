@@ -48,7 +48,7 @@ jobs:
       github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
     env:
-      # Keep in step with DEB_RUST_TOOLCHAIN in packaging/lib.sh.
+      # Keep in step with DEB_RUST_TOOLCHAIN in packaging/lib.sh, which builds the DEBs.
       RUSTUP_TOOLCHAIN: 1.100.1
     outputs:
       # For example v0.4.0-rc.2, 0.4.0, 0.4.0~rc2 and 0.4.0rc2.
@@ -270,7 +270,7 @@ jobs:
       contents: write
     env:
       MANIFEST_ID: ${{ needs.validate.outputs.manifest_id }}
-      EXPECTED: ${{ needs.validate.outputs.manifest_sha256 }}
+      MANIFEST_SHA256: ${{ needs.validate.outputs.manifest_sha256 }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -294,7 +294,7 @@ jobs:
     environment: release
     env:
       MANIFEST_ID: ${{ needs.validate.outputs.manifest_id }}
-      EXPECTED: ${{ needs.validate.outputs.manifest_sha256 }}
+      MANIFEST_SHA256: ${{ needs.validate.outputs.manifest_sha256 }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -353,7 +353,7 @@ jobs:
     environment: release
     env:
       MANIFEST_ID: ${{ needs.validate.outputs.manifest_id }}
-      EXPECTED: ${{ needs.validate.outputs.manifest_sha256 }}
+      MANIFEST_SHA256: ${{ needs.validate.outputs.manifest_sha256 }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

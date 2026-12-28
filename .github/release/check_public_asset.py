@@ -1,8 +1,8 @@
 """Check the approved files and the public GitHub release: check_public_asset.py copr|aur
 
 Runs first in the copr and aur jobs, before any step that has their credentials. Reads
-MANIFEST_ID, EXPECTED and GH_TOKEN. Leaves the manifest and the files to submit in
-candidate/ for the next steps.
+MANIFEST_ID, MANIFEST_SHA256 and GH_TOKEN. Leaves the manifest and the files to submit
+in candidate/ for the next steps.
 """
 from pathlib import Path
 import subprocess

@@ -1,7 +1,7 @@
 """Publish the approved files as a GitHub release.
 
 Runs in the github job, after the maintainer approves the manifest. Reads MANIFEST_ID,
-EXPECTED and GH_TOKEN, which can write to the repository here.
+MANIFEST_SHA256 and GH_TOKEN, which can write to the repository here.
 
 The release is prepared as a draft, so nobody sees it half uploaded. If a run stops
 partway, running this again continues with the same draft. If the release is already
@@ -107,7 +107,7 @@ def check_published_release(manifest, digests):
 def publish(manifest):
     paths, digests = collect_assets(manifest)
     body = (f'Openergo {manifest["tag"]} from {manifest["sha"]}\n\n'
-            f'<!-- run {manifest["run"]} manifest {env["EXPECTED"]} -->')
+            f'<!-- run {manifest["run"]} manifest {env["MANIFEST_SHA256"]} -->')
 
     release = github.find_release(manifest["tag"])
     if not release or release["draft"]:

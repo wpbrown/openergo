@@ -1,7 +1,7 @@
 """Decide whether to upload the SRPM to COPR, so that a re-run never uploads twice.
 
-Runs in the copr job after check_public_asset.py. Reads COPR_OWNER, EXPECTED and
-GH_TOKEN. Writes intent.json and outputs submit=true, or finds an earlier attempt's
+Runs in the copr job after check_public_asset.py. Reads COPR_OWNER, MANIFEST_SHA256
+and GH_TOKEN. Writes intent.json and outputs submit=true, or finds an earlier attempt's
 upload, writes its receipt.json and outputs submit=false.
 """
 import json
@@ -47,7 +47,7 @@ def plan(manifest):
         "version": f'{manifest["package"]}-1',
         "file": srpm,
         "sha256": manifest["files"][srpm],
-        "manifest": env["EXPECTED"],
+        "manifest": env["MANIFEST_SHA256"],
     }
     copr.INTENT.write_text(json.dumps(intent))
 
