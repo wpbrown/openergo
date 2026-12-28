@@ -39,8 +39,8 @@ with cargo directly. The DEB uses `make build`.
 `docker-*.sh` scripts run on the host and start a container. The other scripts in
 `fedora/` and `arch/` run inside one, or directly on a machine with that distro.
 
-Release candidates are spelled `0.4.0~rc2` on Debian and Fedora, and `0.4.0rc2` on
-Arch. The source archive is always named after the plain version, `0.4.0`.
+Release candidates are spelled `0.4.1~rc2` on Debian and Fedora, and `0.4.1rc2` on
+Arch. The source archive is always named after the plain version, `0.4.1`.
 
 ## Running it locally
 
@@ -53,20 +53,20 @@ so a modified checkout can give a mixed result.
 ./packaging/prepare-sources.sh HEAD
 
 # Fedora. Needs Docker.
-./packaging/fedora/docker-srpm.sh 44 0.4.0
-./packaging/fedora/docker-rebuild.sh 44 0.4.0
+./packaging/fedora/docker-srpm.sh 44 0.4.1
+./packaging/fedora/docker-rebuild.sh 44 0.4.1
 
 # Arch. Needs Docker. Remove target/package/aur before repeating this. The build image
 # is cached and goes stale. packaging/arch/Dockerfile says how to rebuild it.
 ./packaging/arch/docker-run.sh render-recipe.sh \
-    target/package/sources/openergo-0.4.0.tar.gz target/package/aur
-./packaging/arch/docker-run.sh build-package.sh 0.4.0
-# This fails if the AUR already has 0.4.0-1 with a different recipe, as it should.
-./packaging/arch/docker-run.sh compare-with-aur.sh stable 0.4.0
+    target/package/sources/openergo-0.4.1.tar.gz target/package/aur
+./packaging/arch/docker-run.sh build-package.sh 0.4.1
+# This fails if the AUR already has 0.4.1-1 with a different recipe, as it should.
+./packaging/arch/docker-run.sh compare-with-aur.sh stable 0.4.1
 
 # Debian. Needs a disposable Ubuntu 24.04 machine with rustup.
 ./packaging/debian/install-build-deps.sh
-./packaging/debian/build-release.sh 0.4.0
+./packaging/debian/build-release.sh 0.4.1
 ```
 
 To package the checkout as it is, without exporting it, use

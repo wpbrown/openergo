@@ -98,5 +98,8 @@ fi
 %{_mandir}/man1/openergo-server.1*
 
 %changelog
+* Mon Dec 28 2026 Will Brown <opensource@rebeagle.com> - 0.4.1-1
+- Update to 0.4.1.
+
 * Sun Dec 20 2026 Will Brown <opensource@rebeagle.com> - 0.3.2-1
 - Package the server, user client and command-line monitor together.
