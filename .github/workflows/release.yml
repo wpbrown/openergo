@@ -1,3 +1,5 @@
+# Build, validate and publish a release. Started by hand only. See .github/release/README.md
+# for how the jobs fit together and which names here other tools depend on.
 name: Linux release
 run-name: Linux release ${{ inputs.channel }} from ${{ github.ref_name }}
 
@@ -19,6 +21,7 @@ on:
         default: '1'
         required: true
 
+# One release at a time, because each picks the next free tag.
 concurrency:
   group: linux-release
   cancel-in-progress: false
@@ -27,38 +30,50 @@ permissions:
   contents: read
   actions: read
 
+# Every job uses the inputs to work out the release's versions and file names.
 env:
   CHANNEL: ${{ inputs.channel }}
   REVISION: ${{ inputs.revision }}
   PKGREL: ${{ inputs.pkgrel }}
-  RUSTUP_TOOLCHAIN: 1.100.1
 
 jobs:
   prepare:
-    if: &trusted >-
+    # Only the owner can release. The publishing jobs repeat this check, because a job
+    # can be re-run on its own by someone else.
+    if: >-
       github.event_name == 'workflow_dispatch' &&
-      github.repository == 'wpbrown/openergo' && github.ref_type == 'branch' &&
-      github.actor_id == '5326080' && github.triggering_actor == 'wpbrown'
+      github.repository == 'wpbrown/openergo' &&
+      github.ref_type == 'branch' &&
+      github.actor_id == '5326080' &&
+      github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
+    env:
+      # Keep in step with DEB_RUST_TOOLCHAIN in packaging/lib.sh.
+      RUSTUP_TOOLCHAIN: 1.100.1
     outputs:
-      tag: ${{ steps.pin.outputs.tag }}
-      base: ${{ steps.pin.outputs.base }}
-      package: ${{ steps.pin.outputs.package }}
-      arch: ${{ steps.pin.outputs.arch }}
-      sources: ${{ steps.upload.outputs.artifact-id }}
+      # For example v0.4.0-rc.2, 0.4.0, 0.4.0~rc2 and 0.4.0rc2.
+      tag: ${{ steps.versions.outputs.tag }}
+      version: ${{ steps.versions.outputs.version }}
+      native_version: ${{ steps.versions.outputs.native_version }}
+      arch_version: ${{ steps.versions.outputs.arch_version }}
+      sources_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: &checkout actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check out the repository with all tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - id: pin
+      - name: Choose the tag and package versions
+        id: versions
         run: python3 .github/release/prepare.py
-      - run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          ./packaging/prepare-sources.sh "$GITHUB_SHA"
-      - uses: &upload actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Export the source and vendor archives
+        run: ./packaging/prepare-sources.sh "$GITHUB_SHA"
+      - name: Upload the archives
         id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sources-${{ github.run_attempt }}
           path: |
@@ -71,28 +86,29 @@ jobs:
   deb:
     needs: prepare
     runs-on: ubuntu-24.04
-    outputs:
-      id: ${{ steps.upload.outputs.artifact-id }}
-    env: &build
+    env:
       TAG: ${{ needs.prepare.outputs.tag }}
-      BASE: ${{ needs.prepare.outputs.base }}
-      PACKAGE: ${{ needs.prepare.outputs.package }}
-      ARCH_VERSION: ${{ needs.prepare.outputs.arch }}
+      NATIVE_VERSION: ${{ needs.prepare.outputs.native_version }}
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - &checkout_step
-        uses: *checkout
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - &sources
+      - name: Fetch the source and vendor archives
         run: python3 .github/release/fetch_artifact.py sources
         env:
-          ARTIFACT_ID: ${{ needs.prepare.outputs.sources }}
+          ARTIFACT_ID: ${{ needs.prepare.outputs.sources_id }}
           GH_TOKEN: ${{ github.token }}
-      - run: packaging/debian/install-build-deps.sh
-      - run: packaging/debian/build-release.sh "$REVISION" "$PACKAGE"
-      - uses: *upload
+      - name: Install build dependencies
+        run: ./packaging/debian/install-build-deps.sh
+      - name: Build and check both DEB revisions
+        run: ./packaging/debian/build-release.sh "$REVISION" "$NATIVE_VERSION"
+      - name: Upload the DEBs
         id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: deb-${{ github.run_attempt }}
           path: target/package/*.deb
@@ -102,19 +118,34 @@ jobs:
   arch:
     needs: prepare
     runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH_VERSION: ${{ needs.prepare.outputs.arch_version }}
     outputs:
-      id: ${{ steps.upload.outputs.artifact-id }}
-    env: *build
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - *checkout_step
-      - *sources
-      - run: |
-          packaging/arch/docker-run.sh render-recipe.sh \
-            "target/package/sources/openergo-$BASE.tar.gz" "$PKGREL" target/package/aur "$TAG"
-      - run: packaging/arch/docker-run.sh build-package.sh "$ARCH_VERSION" "$PKGREL"
-      - run: packaging/arch/docker-run.sh compare-with-aur.sh "$CHANNEL" "$ARCH_VERSION" "$PKGREL"
-      - uses: *upload
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Fetch the source and vendor archives
+        run: python3 .github/release/fetch_artifact.py sources
+        env:
+          ARTIFACT_ID: ${{ needs.prepare.outputs.sources_id }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Render the AUR recipe
+        run: |
+          ./packaging/arch/docker-run.sh render-recipe.sh \
+            "target/package/sources/openergo-$VERSION.tar.gz" "$PKGREL" target/package/aur "$TAG"
+      - name: Build and inspect the package
+        run: ./packaging/arch/docker-run.sh build-package.sh "$ARCH_VERSION" "$PKGREL"
+      - name: Compare with the published AUR recipe
+        run: ./packaging/arch/docker-run.sh compare-with-aur.sh "$CHANNEL" "$ARCH_VERSION" "$PKGREL"
+      - name: Upload the recipe
         id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: arch-${{ github.run_attempt }}
           path: |
@@ -128,15 +159,27 @@ jobs:
   srpm:
     needs: prepare
     runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      NATIVE_VERSION: ${{ needs.prepare.outputs.native_version }}
     outputs:
-      id: ${{ steps.upload.outputs.artifact-id }}
-    env: *build
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - *checkout_step
-      - *sources
-      - run: packaging/fedora/docker-srpm.sh 44 "$PACKAGE"
-      - uses: *upload
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Fetch the source and vendor archives
+        run: python3 .github/release/fetch_artifact.py sources
+        env:
+          ARTIFACT_ID: ${{ needs.prepare.outputs.sources_id }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Create the SRPM on Fedora 44
+        run: ./packaging/fedora/docker-srpm.sh 44 "$NATIVE_VERSION"
+      - name: Upload the SRPM
         id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: srpm-${{ github.run_attempt }}
           path: target/package/sources/*.src.rpm
@@ -144,6 +187,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  # Checks that COPR will be able to build the SRPM. These RPMs are not released.
   rpm:
     needs: [prepare, srpm]
     runs-on: ubuntu-24.04
@@ -152,115 +196,176 @@ jobs:
       matrix:
         fedora: [44, 45]
     name: fedora-${{ matrix.fedora }}
-    env: *build
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      NATIVE_VERSION: ${{ needs.prepare.outputs.native_version }}
     steps:
-      - *checkout_step
-      - run: python3 .github/release/fetch_artifact.py srpm
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Fetch the SRPM
+        run: python3 .github/release/fetch_artifact.py srpm
         env:
-          ARTIFACT_ID: ${{ needs.srpm.outputs.id }}
+          ARTIFACT_ID: ${{ needs.srpm.outputs.artifact_id }}
           GH_TOKEN: ${{ github.token }}
-      - run: packaging/fedora/docker-rebuild.sh ${{ matrix.fedora }} "$PACKAGE"
+      - name: Compile the SRPM offline
+        run: ./packaging/fedora/docker-rebuild.sh ${{ matrix.fedora }} "$NATIVE_VERSION"
 
   validate:
     needs: [prepare, deb, arch, srpm, rpm]
+    # Spelled out so that a skipped or cancelled build can never pass for a success.
     if: >-
-      success() && needs.prepare.result == 'success' && needs.deb.result == 'success' &&
-      needs.arch.result == 'success' && needs.srpm.result == 'success' && needs.rpm.result == 'success'
+      success() &&
+      needs.prepare.result == 'success' &&
+      needs.deb.result == 'success' &&
+      needs.arch.result == 'success' &&
+      needs.srpm.result == 'success' &&
+      needs.rpm.result == 'success'
     runs-on: ubuntu-24.04
     outputs:
-      digest: ${{ steps.check.outputs.digest }}
-      manifest: ${{ steps.upload.outputs.artifact-id }}
+      manifest_id: ${{ steps.upload.outputs.artifact-id }}
+      manifest_sha256: ${{ steps.check.outputs.digest }}
     steps:
-      - *checkout_step
-      - id: check
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Check the built files and write the manifest
+        id: check
         run: python3 .github/release/validate.py
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
-          SOURCES_ID: ${{ needs.prepare.outputs.sources }}
-          ARCH_ID: ${{ needs.arch.outputs.id }}
-          SRPM_ID: ${{ needs.srpm.outputs.id }}
-          DEB_ID: ${{ needs.deb.outputs.id }}
+          SOURCES_ID: ${{ needs.prepare.outputs.sources_id }}
+          DEB_ID: ${{ needs.deb.outputs.artifact_id }}
+          SRPM_ID: ${{ needs.srpm.outputs.artifact_id }}
+          ARCH_ID: ${{ needs.arch.outputs.artifact_id }}
           GH_TOKEN: ${{ github.token }}
-      - uses: *upload
+      # The maintainer's release tool reads the digest from this step's name, and finds
+      # the artifact by its name.
+      - name: Manifest ${{ steps.check.outputs.digest }}
         id: upload
-        name: Manifest ${{ steps.check.outputs.digest }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: manifest-${{ steps.check.outputs.digest }}
           path: manifest.json
           retention-days: 30
           if-no-files-found: error
 
+  # The "release" environment makes each job from here on wait for the owner's approval.
   github:
     needs: validate
-    if: *trusted
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wpbrown/openergo' &&
+      github.ref_type == 'branch' &&
+      github.actor_id == '5326080' &&
+      github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
     environment: release
     permissions:
       actions: read
       contents: write
-    env: &publisher
-      MANIFEST_ID: ${{ needs.validate.outputs.manifest }}
-      EXPECTED: ${{ needs.validate.outputs.digest }}
+    env:
+      MANIFEST_ID: ${{ needs.validate.outputs.manifest_id }}
+      EXPECTED: ${{ needs.validate.outputs.manifest_sha256 }}
     steps:
-      - *checkout_step
-      - run: python3 .github/release/publish_github.py
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Publish the tag and GitHub release
+        run: python3 .github/release/publish_github.py
         env:
           GH_TOKEN: ${{ github.token }}
 
   copr:
     needs: [validate, github]
-    if: *trusted
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'wpbrown/openergo' &&
+      github.ref_type == 'branch' &&
+      github.actor_id == '5326080' &&
+      github.triggering_actor == 'wpbrown'
     runs-on: ubuntu-24.04
     environment: release
-    env: *publisher
+    env:
+      MANIFEST_ID: ${{ needs.validate.outputs.manifest_id }}
+      EXPECTED: ${{ needs.validate.outputs.manifest_sha256 }}
     steps:
-      - *checkout_step
-      - run: python3 .github/release/check_public_asset.py copr
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Check the SRPM and its public download
+        run: python3 .github/release/check_public_asset.py copr
         env:
           GH_TOKEN: ${{ github.token }}
-      - id: plan
+      # The intent and receipt artifacts let a retry see whether an earlier attempt
+      # uploaded. release_lib/copr.py explains them.
+      - name: Decide whether to upload
+        id: plan
         run: python3 .github/release/copr_plan.py
         env:
           GH_TOKEN: ${{ github.token }}
           COPR_OWNER: ${{ vars.COPR_OWNER }}
-      - uses: *upload
+      - name: Save the upload intent
         if: steps.plan.outputs.submit == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: intent-${{ github.run_attempt }}
           path: intent.json
           retention-days: 30
           if-no-files-found: error
+      # copr_plan.py looks for this step by name in earlier attempts. Do not rename it.
       - name: Submit SRPM
         if: steps.plan.outputs.submit == 'true'
         run: python3 .github/release/copr_submit.py
         env:
           COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
-      - uses: *upload
+      - name: Save the upload receipt
         if: steps.plan.outputs.submit == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: receipt-${{ github.run_attempt }}
           path: receipt.json
           retention-days: 30
           if-no-files-found: error
-      - run: python3 .github/release/copr_watch.py
+      - name: Wait for the COPR builds
+        run: python3 .github/release/copr_watch.py
 
   aur:
     needs: [validate, github]
+    # The owner check, for stable releases only.
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      github.repository == 'wpbrown/openergo' && github.ref_type == 'branch' &&
-      github.actor_id == '5326080' && github.triggering_actor == 'wpbrown' &&
+      github.repository == 'wpbrown/openergo' &&
+      github.ref_type == 'branch' &&
+      github.actor_id == '5326080' &&
+      github.triggering_actor == 'wpbrown' &&
       inputs.channel == 'stable'
     runs-on: ubuntu-24.04
     environment: release
-    env: *publisher
+    env:
+      MANIFEST_ID: ${{ needs.validate.outputs.manifest_id }}
+      EXPECTED: ${{ needs.validate.outputs.manifest_sha256 }}
     steps:
-      - *checkout_step
-      - run: python3 .github/release/check_public_asset.py aur
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Check the recipe and the public source archive
+        run: python3 .github/release/check_public_asset.py aur
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: python3 .github/release/publish_aur.py
+      - name: Push the recipe to the AUR
+        run: python3 .github/release/publish_aur.py
         env:
           AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
           AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}

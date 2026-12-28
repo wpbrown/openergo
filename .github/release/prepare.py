@@ -9,8 +9,10 @@ from release_lib.candidate import release_metadata
 
 def main():
     metadata = release_metadata(None)
-    set_outputs(tag=metadata["tag"], base=metadata["base"],
-                package=metadata["package"], arch=metadata["arch"])
+    set_outputs(tag=metadata["tag"],
+                version=metadata["base"],
+                native_version=metadata["package"],
+                arch_version=metadata["arch"])
 
 
 if __name__ == "__main__":
