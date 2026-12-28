@@ -79,7 +79,11 @@ def publish_draft(manifest, draft, body, digests):
     release_path = f'releases/{draft["id"]}'
     draft = github.api(release_path)
     require(draft["draft"], "Draft is already published")
+    # Uploading takes a while, and the draft could have been edited meanwhile.
     require(draft["body"] == body, "Draft changed")
+    require(draft["tag_name"] == manifest["tag"], "Draft has a different tag")
+    require(draft["target_commitish"] == manifest["sha"], "Draft is for a different commit")
+    require(draft["prerelease"] == prerelease, "Draft is for a different channel")
     require(not missing_assets(draft, digests), "Draft is missing assets")
     require(github.list_tags().get(manifest["tag"]) == manifest["sha"], "Tag changed")
     github.api(release_path, "PATCH", draft=False, prerelease=prerelease,

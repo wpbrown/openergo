@@ -73,8 +73,13 @@ def push_recipe(repo, git_env):
         return run("git", *arguments, cwd=repo, env=git_env)
 
     def remote_head():
-        # Prints "<commit>\t<ref>".
-        return git("ls-remote", "--exit-code", "origin", "refs/heads/master").split()[0]
+        # Prints a "<commit>\t<ref>" line for every ref that ends in this name, so
+        # refs/heads/backup/refs/heads/master would match too.
+        lines = git("ls-remote", "--exit-code", "origin", "refs/heads/master").splitlines()
+        require(len(lines) == 1, "Ambiguous AUR master branch")
+        commit, ref = lines[0].split("\t")
+        require(ref == "refs/heads/master", "Unexpected AUR branch")
+        return commit
 
     for name in RECIPE_FILES:
         published = repo / name
