@@ -18,18 +18,23 @@ On Ubuntu 24.04 or 26.04, install the build and native-library dependencies:
 
 ```console
 sudo apt update
-sudo apt install build-essential pkg-config libasound2-dev libudev-dev libsystemd-dev curl ca-certificates
+sudo apt install build-essential pkg-config libasound2-dev libudev-dev curl ca-certificates
 ```
 
-On Ubuntu 26.04 also install rust:
+On Ubuntu 26.04 also install Rust and Cargo.
 
 ```console
 sudo apt install rustc cargo
 ```
 
-On Ubuntu 24.04 Rust is too old. Follow the
-[official rustup instructions](https://rustup.rs/) to install stable Rust as
-your current user.
+On Ubuntu 24.04 use [rustup](https://rustup.rs/) as your normal user.
+The locked dependencies require at least Rust 1.90. The Debian package
+build uses Rust 1.100.1, which you can select for this checkout.
+
+```console
+rustup toolchain install 1.100.1 --profile minimal
+rustup override set 1.100.1
+```
 
 On Fedora 44, install the corresponding dependencies and the distro Rust
 toolchain:
@@ -51,6 +56,9 @@ The first command builds `openergo-server`, `openergo-client`, and
 `openergo-cli`. The second command installs the three binaries and activates the
 system socket and server. It does not add your account to a group or enable the
 per-user client.
+
+If you build with a custom `CARGO_TARGET_DIR`, pass the same absolute path
+to the install command, for example `sudo make install CARGO_TARGET_DIR="$CARGO_TARGET_DIR"`.
 
 The default prefix is `/usr/local`. It may be overridden for prefixes that are
 configured as systemd unit search paths:
@@ -84,8 +92,8 @@ The default installation layout is:
 
 ### Reinstall
 
-Running `sudo make install` again updates everything except it will not
-overwrite your existing configuration, group memberships, or service enablement.
+Running `sudo make install` again enables and restarts the system units.
+It preserves your server configuration, group memberships and user service settings.
 
 ## Enable User Client
 

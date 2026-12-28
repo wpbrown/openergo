@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+%:
+	dh $@ --with installsysusers
+
+override_dh_auto_install:
+	cp -a root/. debian/openergo/
+
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable
+
+# Noble's restart and post-removal snippets check /run even for an offline
+# DPKG_ROOT. Leave sysusers and enablement in place for the target root.
+execute_after_dh_installdeb:
+	sed -i '/DPKG_ROOT/!s|\[ -d /run/systemd/system \]|[ -z "$${DPKG_ROOT:-}" ] \&\& &|' \
+		debian/openergo/DEBIAN/postinst debian/openergo/DEBIAN/postrm

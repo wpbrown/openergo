@@ -1,0 +1,25 @@
+.TH OPENERGO-CLIENT 1
+.SH NAME
+openergo-client \- track usage and provide break reminders for one user
+.SH SYNOPSIS
+.B openergo-client
+.RI [ options ]
+.SH DESCRIPTION
+Connect to the system service and publish status to local clients.
+After joining the openergo group and logging in again, run
+.B systemctl \-\-user enable \-\-now openergo-client.service
+to start the client automatically at login.
+.SH OPTIONS
+.TP
+.BI \-c " file" ", \-\-config " file
+Read settings from this TOML file instead of the default user configuration
+at ~/.config/openergo/client.toml.
+.TP
+.BI \-\-server\-socket\-path " path"
+Connect to this socket instead of /run/openergo.sock.
+.TP
+.BI \-\-client\-socket\-path " path"
+Listen here for status requests.
+.SH SEE ALSO
+.BR openergo (1),
+.BR openergo-server (1)

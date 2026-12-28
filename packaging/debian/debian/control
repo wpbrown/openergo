@@ -1,0 +1,17 @@
+Source: openergo
+Section: utils
+Priority: optional
+Maintainer: Will Brown <opensource@rebeagle.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+Homepage: https://github.com/wpbrown/openergo
+
+Package: openergo
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, udev, kmod
+Description: keyboard and mouse usage tracker and break reminders
+ Openergo tracks input activity locally and suggests breaks. It can also
+ generate clicks when the pointer rests, with administrator authorization.
+ .
+ Includes the system service, opt-in user service and command-line monitor.

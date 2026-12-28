@@ -1,0 +1,23 @@
+.TH OPENERGO-SERVER 1
+.SH NAME
+openergo-server \- monitor input devices for Openergo
+.SH SYNOPSIS
+.B openergo-server
+.RI [ options ]
+.SH DESCRIPTION
+The packaged service receives a socket from systemd and reads
+/etc/openergo.toml. It tracks activity and can emit clicks when explicitly
+authorized by the dwell_click.allow setting.
+.SH OPTIONS
+.TP
+.BI \-c " file" ", \-\-config " file
+Read settings from this TOML file.
+.TP
+.BI \-\-socket\-path " path"
+Set the Unix socket path for standalone operation.
+.TP
+.BI \-u " user" ", \-\-user " user
+Set the socket owner for standalone operation.
+.SH SEE ALSO
+.BR openergo-client (1),
+.BR systemd.socket (5)

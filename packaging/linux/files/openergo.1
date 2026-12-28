@@ -1,0 +1,18 @@
+.TH OPENERGO 1
+.SH NAME
+openergo \- stream Openergo status from the current user's client
+.SH SYNOPSIS
+.B openergo
+.RI [ \-\-client\-socket\-path " path" ]
+.SH DESCRIPTION
+Print rest, break, daily credit and pain updates to standard output.
+Press Ctrl+C to stop monitoring.
+.SH OPTIONS
+.TP
+.BI \-\-client\-socket\-path " path"
+Connect to this Unix socket. The default is
+.I $XDG_RUNTIME_DIR/openergo-client.sock
+or, without a runtime directory,
+.IR $HOME/.openergo-client.sock .
+.SH SEE ALSO
+.BR openergo-client (1)

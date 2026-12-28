@@ -99,15 +99,22 @@ the client automatically for the configured user.
 
 ### Debian or Ubuntu
 
-Download the package for your release from the
-[GitHub releases page](https://github.com/wpbrown/openergo/releases), then
-install it with APT:
-
-```console
-sudo apt install ./openergo_<version>_<architecture>.deb
-```
+Ubuntu 24.04, Ubuntu 26.04 and Debian 13 use one amd64 package.
+Follow the [APT installation instructions](docs/debian-install.md) to
+verify and install the package from [GitHub Releases](https://github.com/wpbrown/openergo/releases).
 
 Continue with [Enable the client](#enable-the-client).
+
+### Fedora
+
+Follow the [Fedora installation instructions](docs/fedora-install.md) to install
+from the COPR project `wpbrown/openergo` on x86_64 Fedora 44 and 45. Enable the
+system units before enrolling a user.
+
+### Arch Linux
+
+See [Arch installation](docs/arch-install.md) for the x86_64 source
+package, system unit activation and user enrollment.
 
 ### From Source
 
@@ -117,7 +124,7 @@ instructions for Ubuntu and Fedora. After installation, continue with
 
 ### Enable the Client
 
-Debian packages and manual installations create an `openergo` group but do not
+Packages and manual installations create an `openergo` group but do not
 enroll users or start their per-user service. Add your account to the group:
 
 ```console

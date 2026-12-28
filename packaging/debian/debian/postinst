@@ -1,0 +1,34 @@
+#!/bin/sh
+set -e
+
+live=false
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ] &&
+	systemctl is-active --quiet systemd-udevd.service; then
+	live=true
+
+	# The generated sysusers call below comes too late for the udev reload.
+	systemd-sysusers openergo.conf
+	for group in input openergo uinput; do
+		if ! getent group "$group" >/dev/null; then
+			echo "openergo: missing required group $group" >&2
+			exit 1
+		fi
+	done
+
+	# Reapply the rule if the module was already loaded.
+	if ! udevadm control --reload-rules ||
+		! modprobe uinput ||
+		! udevadm trigger --action=add --subsystem-match=misc --sysname-match=uinput --settle ||
+		[ ! -c /dev/uinput ]; then
+		echo "openergo: could not prepare /dev/uinput. Dwell clicking may be unavailable." >&2
+	fi
+fi
+
+#DEBHELPER#
+
+# deb-systemd-invoke tolerates startup failures. A failed socket prevents
+# tracking, while a deliberately disabled or masked socket is valid.
+if [ "$live" = true ] && systemctl is-failed --quiet openergo.socket; then
+	echo "openergo: socket setup failed. Check journalctl -u openergo.socket" >&2
+	exit 1
+fi
