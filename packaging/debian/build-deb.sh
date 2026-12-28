@@ -7,11 +7,11 @@ die() {
 }
 
 ((EUID != 0)) || die "Debian packages must be built as an unprivileged user"
-[[ $# == 1 && $1 =~ ^[1-9][0-9]*$ ]] || die "usage: scripts/build-deb.sh <positive revision>"
+[[ $# == 1 && $1 =~ ^[1-9][0-9]*$ ]] || die "usage: packaging/debian/build-deb.sh <positive revision>"
 revision=$1
 
 # Build once against the oldest supported Ubuntu runtime.
-cd -- "$(dirname -- "$0")/.."
+cd -- "$(dirname -- "$0")/../.."
 # shellcheck disable=SC1091
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 && $(dpkg --print-architecture) == amd64 ]] ||
@@ -39,7 +39,7 @@ trap 'rm -rf -- "$build"' EXIT
 # Isolate debhelper from the project Makefile and stage only the payload.
 source_dir="$build/openergo-$version"
 mkdir "$source_dir"
-cp -a packaging/debian "$source_dir/"
+cp -a packaging/debian/debian "$source_dir/"
 make stage PREFIX=/usr DESTDIR="$source_dir/root"
 install -m 0644 docs/debian-install.md "$source_dir/root/usr/share/doc/openergo/"
 
@@ -58,7 +58,7 @@ CHANGELOG
 
 # Inspect both outputs, but release only the main package.
 deb="openergo_${version}-${revision}_amd64.deb"
-./scripts/check-deb.sh "$build/$deb"
+./packaging/debian/check-deb.sh "$build/$deb"
 
 cd "$build"
 debug="openergo-dbgsym_${version}-${revision}_amd64.ddeb"

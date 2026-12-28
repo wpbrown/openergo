@@ -10,7 +10,7 @@ RUN dnf -y install rpm-build dnf5-plugins rust-packaging systemd-rpm-macros shad
 DOCKER
 if [[ $2 == source ]]; then
 	docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo" -w /repo \
-		--user builder rpm-builder ./scripts/build-srpm.sh "$PACKAGE"
+		--user builder rpm-builder ./packaging/fedora/build-srpm.sh "$PACKAGE"
 else
 	docker build -t rpm-test -f - . <<'DOCKER'
 FROM rpm-builder

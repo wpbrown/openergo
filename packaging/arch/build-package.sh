@@ -8,7 +8,7 @@ if ((EUID == 0)); then
 fi
 
 archive="target/package/sources/openergo-$BASE.tar.gz"
-.github/workflows/release/prepare-aur.sh "$archive" "$PKGREL" target/package/aur "$TAG"
+packaging/arch/render-recipe.sh "$archive" "$PKGREL" target/package/aur "$TAG"
 cd target/package/aur
 ln -s "../sources/openergo-$BASE.tar.gz" .
 makepkg -C

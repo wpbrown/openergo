@@ -6,4 +6,4 @@ export PREFIX DESTDIR
 all: build
 
 build stage install:
-	./scripts/linux/$@.sh
+	./packaging/linux/$@.sh

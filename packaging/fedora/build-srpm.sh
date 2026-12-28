@@ -8,7 +8,7 @@ die() {
 }
 
 ((EUID != 0)) || die "build the SRPM as an unprivileged user"
-cd -- "$(dirname -- "$0")/.."
+cd -- "$(dirname -- "$0")/../.."
 
 version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected workspace version: $version"

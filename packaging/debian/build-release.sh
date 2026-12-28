@@ -12,8 +12,8 @@ tar xf "../openergo-$BASE-vendor.tar.zst"
 echo >>.cargo/config.toml
 cat extra-config.toml >>.cargo/config.toml
 export CARGO_NET_OFFLINE=true DEB_VERSION_SUFFIX="${PACKAGE#"$BASE"}"
-./scripts/build-deb.sh "$REVISION"
-./scripts/build-deb.sh "$(python3 -c 'import sys; print(int(sys.argv[1])+1)' "$REVISION")"
+./packaging/debian/build-deb.sh "$REVISION"
+./packaging/debian/build-deb.sh "$(python3 -c 'import sys; print(int(sys.argv[1])+1)' "$REVISION")"
 cd target/package
 sha256sum -c ./*.deb.sha256
 cp ./*.deb "$GITHUB_WORKSPACE/"

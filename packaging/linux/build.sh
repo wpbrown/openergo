@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
-source scripts/linux/common.sh
+source packaging/linux/common.sh
 
 readonly MINIMUM_RUST_VERSION="1.90.0"
 

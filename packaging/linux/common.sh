@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # All paths are relative to the repository root.
-readonly ASSET_DIR=packaging/linux
+readonly ASSET_DIR=packaging/linux/files
 readonly RELEASE_DIR="${CARGO_TARGET_DIR:-target}/release"
 
 die() {

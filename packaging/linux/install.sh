@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
-source scripts/linux/common.sh
+source packaging/linux/common.sh
 
 check_install_dependencies() {
 	require_command modprobe "install the 'kmod' package"

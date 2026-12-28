@@ -7,11 +7,11 @@ die() {
 	exit 1
 }
 
-[[ $# == 3 || $# == 4 ]] || die "usage: prepare-aur.sh <source.tar.gz> <pkgrel> <output directory> [tag]"
+[[ $# == 3 || $# == 4 ]] || die "usage: render-recipe.sh <source.tar.gz> <pkgrel> <output directory> [tag]"
 archive=$(realpath -e -- "$1")
 pkgrel=$2
 out=$(realpath -m -- "$3")
-template="$(dirname -- "$0")/../../../packaging/arch/PKGBUILD.in"
+template="$(dirname -- "$0")/PKGBUILD.in"
 
 [[ $pkgrel =~ ^[1-9][0-9]*$ ]] || die "pkgrel must be a positive integer"
 file=${archive##*/}

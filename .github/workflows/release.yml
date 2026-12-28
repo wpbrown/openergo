@@ -53,10 +53,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - id: pin
-        run: python3 .github/workflows/release/release.py prepare
+        run: python3 .github/release/release.py prepare
       - run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          ./scripts/prepare-sources.sh "$GITHUB_SHA"
+          ./packaging/prepare-sources.sh "$GITHUB_SHA"
       - uses: &upload actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         id: upload
         with:
@@ -85,11 +85,11 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
       - &sources
-        run: python3 .github/workflows/release/fetch.py sources
+        run: python3 .github/release/fetch_artifact.py sources
         env:
           ARTIFACT: ${{ needs.prepare.outputs.sources }}
           GH_TOKEN: ${{ github.token }}
-      - run: .github/workflows/release/deb.sh
+      - run: packaging/debian/build-release.sh
       - uses: *upload
         id: upload
         with:
@@ -109,7 +109,7 @@ jobs:
       - *sources
       - run: |
           docker run --rm -v "$PWD:/repo" -w /repo -e TAG -e BASE -e ARCH_VERSION \
-            -e PKGREL -e CHANNEL archlinux:base .github/workflows/release/arch.sh
+            -e PKGREL -e CHANNEL archlinux:base packaging/arch/build-package.sh
       - uses: *upload
         id: upload
         with:
@@ -131,7 +131,7 @@ jobs:
     steps:
       - *checkout_step
       - *sources
-      - run: .github/workflows/release/fedora.sh 44 source
+      - run: packaging/fedora/fedora.sh 44 source
       - uses: *upload
         id: upload
         with:
@@ -152,11 +152,11 @@ jobs:
     env: *build
     steps:
       - *checkout_step
-      - run: python3 .github/workflows/release/fetch.py srpm
+      - run: python3 .github/release/fetch_artifact.py srpm
         env:
           ARTIFACT: ${{ needs.srpm.outputs.id }}
           GH_TOKEN: ${{ github.token }}
-      - run: .github/workflows/release/fedora.sh ${{ matrix.fedora }} test
+      - run: packaging/fedora/fedora.sh ${{ matrix.fedora }} test
 
   validate:
     needs: [prepare, deb, arch, srpm, rpm]
@@ -170,7 +170,7 @@ jobs:
     steps:
       - *checkout_step
       - id: check
-        run: python3 .github/workflows/release/release.py validate
+        run: python3 .github/release/release.py validate
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           SOURCES_ID: ${{ needs.prepare.outputs.sources }}
@@ -200,7 +200,7 @@ jobs:
       EXPECTED: ${{ needs.validate.outputs.digest }}
     steps:
       - *checkout_step
-      - run: python3 .github/workflows/release/publish.py github
+      - run: python3 .github/release/publish.py github
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -212,11 +212,11 @@ jobs:
     env: *publisher
     steps:
       - *checkout_step
-      - run: python3 .github/workflows/release/publish.py copr
+      - run: python3 .github/release/publish.py copr
         env:
           GH_TOKEN: ${{ github.token }}
       - id: plan
-        run: python3 .github/workflows/release/copr.py plan
+        run: python3 .github/release/copr.py plan
         env:
           GH_TOKEN: ${{ github.token }}
           COPR_OWNER: ${{ vars.COPR_OWNER }}
@@ -229,7 +229,7 @@ jobs:
           if-no-files-found: error
       - name: Submit SRPM
         if: steps.plan.outputs.submit == 'true'
-        run: python3 .github/workflows/release/copr.py submit
+        run: python3 .github/release/copr.py submit
         env:
           COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
@@ -240,7 +240,7 @@ jobs:
           path: receipt.json
           retention-days: 30
           if-no-files-found: error
-      - run: python3 .github/workflows/release/copr.py watch
+      - run: python3 .github/release/copr.py watch
 
   aur:
     needs: [validate, github]
@@ -254,10 +254,10 @@ jobs:
     env: *publisher
     steps:
       - *checkout_step
-      - run: python3 .github/workflows/release/publish.py aur
+      - run: python3 .github/release/publish.py aur
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: .github/workflows/release/publish-aur.sh
+      - run: .github/release/publish-aur.sh
         env:
           AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
           AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}

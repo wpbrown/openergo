@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
-source scripts/linux/common.sh
+source packaging/linux/common.sh
 
 # Package builders supply an empty staging root and prebuilt binaries.
 [[ -n ${DESTDIR:-} ]] || die "stage requires a nonempty DESTDIR"
