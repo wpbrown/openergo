@@ -53,7 +53,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - id: pin
-        run: python3 .github/release/release.py prepare
+        run: python3 .github/release/prepare.py
       - run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           ./packaging/prepare-sources.sh "$GITHUB_SHA"
@@ -87,7 +87,7 @@ jobs:
       - &sources
         run: python3 .github/release/fetch_artifact.py sources
         env:
-          ARTIFACT: ${{ needs.prepare.outputs.sources }}
+          ARTIFACT_ID: ${{ needs.prepare.outputs.sources }}
           GH_TOKEN: ${{ github.token }}
       - run: packaging/debian/install-build-deps.sh
       - run: packaging/debian/build-release.sh "$REVISION" "$PACKAGE"
@@ -157,7 +157,7 @@ jobs:
       - *checkout_step
       - run: python3 .github/release/fetch_artifact.py srpm
         env:
-          ARTIFACT: ${{ needs.srpm.outputs.id }}
+          ARTIFACT_ID: ${{ needs.srpm.outputs.id }}
           GH_TOKEN: ${{ github.token }}
       - run: packaging/fedora/docker-rebuild.sh ${{ matrix.fedora }} "$PACKAGE"
 
@@ -173,7 +173,7 @@ jobs:
     steps:
       - *checkout_step
       - id: check
-        run: python3 .github/release/release.py validate
+        run: python3 .github/release/validate.py
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           SOURCES_ID: ${{ needs.prepare.outputs.sources }}
@@ -203,7 +203,7 @@ jobs:
       EXPECTED: ${{ needs.validate.outputs.digest }}
     steps:
       - *checkout_step
-      - run: python3 .github/release/publish.py github
+      - run: python3 .github/release/publish_github.py
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -215,11 +215,11 @@ jobs:
     env: *publisher
     steps:
       - *checkout_step
-      - run: python3 .github/release/publish.py copr
+      - run: python3 .github/release/check_public_asset.py copr
         env:
           GH_TOKEN: ${{ github.token }}
       - id: plan
-        run: python3 .github/release/copr.py plan
+        run: python3 .github/release/copr_plan.py
         env:
           GH_TOKEN: ${{ github.token }}
           COPR_OWNER: ${{ vars.COPR_OWNER }}
@@ -232,7 +232,7 @@ jobs:
           if-no-files-found: error
       - name: Submit SRPM
         if: steps.plan.outputs.submit == 'true'
-        run: python3 .github/release/copr.py submit
+        run: python3 .github/release/copr_submit.py
         env:
           COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
@@ -243,7 +243,7 @@ jobs:
           path: receipt.json
           retention-days: 30
           if-no-files-found: error
-      - run: python3 .github/release/copr.py watch
+      - run: python3 .github/release/copr_watch.py
 
   aur:
     needs: [validate, github]
@@ -257,7 +257,7 @@ jobs:
     env: *publisher
     steps:
       - *checkout_step
-      - run: python3 .github/release/publish.py aur
+      - run: python3 .github/release/check_public_asset.py aur
         env:
           GH_TOKEN: ${{ github.token }}
       - run: .github/release/publish-aur.sh
