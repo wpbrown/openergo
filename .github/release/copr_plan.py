@@ -2,8 +2,8 @@
 
 Runs in the copr job after check_public_asset.py. Reads COPR_OWNER, MANIFEST_SHA256
 and GH_TOKEN. Always writes intent.json. Outputs submit=true if no earlier attempt of
-this run uploaded the SRPM, or if COPR confirms that the earlier build failed. Otherwise
-writes that attempt's receipt.json and outputs submit=false.
+this run uploaded the SRPM, or if COPR confirms that the earlier build failed or was
+canceled. Otherwise writes that attempt's receipt.json and outputs submit=false.
 """
 import json
 import re
@@ -67,11 +67,11 @@ def plan(manifest):
         require(has_intent and has_receipt,
                 "Ambiguous COPR upload. Inspect the previous attempt before proceeding.")
         receipt = load_receipt(artifacts, attempt, intent)
-        if copr.status(intent, receipt["id"]) != "failed":
+        if copr.status(intent, receipt["id"]) not in ("failed", "canceled"):
             copr.RECEIPT.write_text(json.dumps(receipt))
             set_outputs(submit="false")
             return
-        # That build failed on COPR, so uploading again is safe.
+        # COPR will not complete that build, so uploading again is safe.
         break
     set_outputs(submit="true")
 

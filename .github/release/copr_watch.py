@@ -9,8 +9,7 @@ import time
 from release_lib import copr
 from release_lib.actions import report, require
 
-UNFINISHED_STATES = ("pending", "starting", "running", "waiting", "importing", "forked",
-                     "waiting_for_buildroot", "preparing")
+UNFINISHED_STATES = ("importing", "pending", "starting", "running", "waiting")
 
 
 def main():
