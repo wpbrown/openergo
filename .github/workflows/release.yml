@@ -31,7 +31,6 @@ env:
   CHANNEL: ${{ inputs.channel }}
   REVISION: ${{ inputs.revision }}
   PKGREL: ${{ inputs.pkgrel }}
-  AUR_ENABLED: ${{ vars.AUR_ENABLED == 'true' }}
   RUSTUP_TOOLCHAIN: 1.100.1
 
 jobs:
@@ -46,7 +45,6 @@ jobs:
       base: ${{ steps.pin.outputs.base }}
       package: ${{ steps.pin.outputs.package }}
       arch: ${{ steps.pin.outputs.arch }}
-      aur: ${{ steps.pin.outputs.aur }}
       sources: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: &checkout actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -80,7 +78,6 @@ jobs:
       BASE: ${{ needs.prepare.outputs.base }}
       PACKAGE: ${{ needs.prepare.outputs.package }}
       ARCH_VERSION: ${{ needs.prepare.outputs.arch }}
-      AUR: ${{ needs.prepare.outputs.aur }}
     steps:
       - &checkout_step
         uses: *checkout
@@ -112,7 +109,7 @@ jobs:
       - *sources
       - run: |
           docker run --rm -v "$PWD:/repo" -w /repo -e TAG -e BASE -e ARCH_VERSION \
-            -e PKGREL -e AUR archlinux:base .github/workflows/release/arch.sh
+            -e PKGREL -e CHANNEL archlinux:base .github/workflows/release/arch.sh
       - uses: *upload
         id: upload
         with:
@@ -170,7 +167,6 @@ jobs:
     outputs:
       digest: ${{ steps.check.outputs.digest }}
       manifest: ${{ steps.upload.outputs.artifact-id }}
-      aur: ${{ needs.prepare.outputs.aur }}
     steps:
       - *checkout_step
       - id: check
@@ -252,7 +248,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'wpbrown/openergo' && github.ref_type == 'branch' &&
       github.actor_id == '5326080' && github.triggering_actor == 'wpbrown' &&
-      inputs.channel == 'stable' && needs.validate.outputs.aur == 'true'
+      inputs.channel == 'stable'
     runs-on: ubuntu-24.04
     environment: release
     env: *publisher

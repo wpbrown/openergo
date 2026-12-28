@@ -104,7 +104,7 @@ if __name__ == "__main__":
     job = sys.argv[1]
     groups = {"github": ["sources", "deb", "srpm"], "copr": ["srpm"], "aur": ["arch"]}[job]
     manifest = verified(groups)
-    require(job != "aur" or manifest["aur"], "AUR disabled")
+    require(job != "aur" or manifest["aur"], "AUR requires a stable release")
     if job == "github":
         publish(manifest)
     else:

@@ -1,41 +1,50 @@
 # Install Openergo on Arch Linux
 
-The x86_64 recipe is generated from `packaging/arch/PKGBUILD.in` for
-each release candidate. Openergo is not yet published on the AUR.
+The [openergo AUR package](https://aur.archlinux.org/packages/openergo)
+builds the stable release from source for x86_64.
 
-## Build and install
+## Install with an AUR helper
 
-On an up-to-date Arch builder, install the build tools.
+On an up-to-date Arch system, run the command for your helper as your
+normal user. Review the recipe before approving the build.
+
+**yay**
 
 ```sh
-sudo pacman -Syu --needed base-devel
+yay -S openergo
 ```
 
-Use the extracted artifact from the **Linux release** candidate run.
-To generate the same files locally in a tagged source checkout, place
-the release archive and its `.sha256` file in `sources/` and run the
-following command with the matching version and Arch revision.
+**paru**
 
 ```sh
-.github/workflows/release/prepare-aur.sh sources/openergo-0.3.2.tar.gz 1 aur
+paru -S openergo
 ```
 
-Review `aur/PKGBUILD`. Before publication, copy the
-matching `sources/openergo-<version>.tar.gz` into the `aur/` directory.
-After publication, makepkg can fetch that archive from GitHub instead.
-Run these commands as your normal user from the candidate directory.
+After installation, [enable the server](#enable-the-server).
+
+## Install manually
+
+If you don't use an AUR helper, install the build tools and clone the recipe.
 
 ```sh
-cd aur
-makepkg -s
+sudo pacman -Syu --needed base-devel git
+git clone https://aur.archlinux.org/openergo.git
+cd openergo
 ```
 
-On the target machine, update Arch and reboot if the kernel changed.
-Install the main package, adjusting the filename to the version you built.
-Start both system units explicitly.
+Review `PKGBUILD` and `.SRCINFO`. As your normal user, build and install
+Openergo and its dependencies.
 
 ```sh
-sudo pacman -U ./openergo-0.3.2-1-x86_64.pkg.tar.zst
+makepkg -si
+```
+
+## Enable the server
+
+If the system update changed your kernel, reboot first. Then enable
+both system units.
+
+```sh
 sudo systemctl enable --now openergo.socket openergo.service
 systemctl status openergo.socket openergo.service
 ```
@@ -68,8 +77,11 @@ Tracking can run with clicks disabled if the kernel lacks uinput.
 
 ## Upgrades and removal
 
-Install the newer package with `sudo pacman -U` and its filename. Merge
-any changes from `/etc/openergo.toml.pacnew`. Restart the running server
+Use `yay -Syu` or `paru -Syu` to upgrade with your helper. For a manual
+upgrade, run `git pull --ff-only` in the recipe directory, review the
+changes and run `makepkg -si` again.
+
+Merge any changes from `/etc/openergo.toml.pacnew`. Restart the running server
 with `sudo systemctl try-restart openergo.service`. Running clients
 reconnect. Each user can then load the updated client with
 `systemctl --user try-restart openergo-client.service`.

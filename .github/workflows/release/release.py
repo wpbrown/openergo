@@ -83,7 +83,7 @@ def metadata(tag):
                 revision=env["REVISION"], rpm_release="1", fedora=[44, 45],
                 github="stable" if stable else "prerelease",
                 copr="openergo" if stable else "openergo-preview",
-                aur=stable and env["AUR_ENABLED"] == "true")
+                aur=stable)
 
 
 def layout(m):
@@ -190,8 +190,7 @@ def verified(groups):
 if __name__ == "__main__":
     if sys.argv[1] == "prepare":
         m = metadata(None)
-        output(tag=m["tag"], base=m["base"], package=m["package"], arch=m["arch"],
-               aur=str(m["aur"]).lower())
+        output(tag=m["tag"], base=m["base"], package=m["package"], arch=m["arch"])
     else:
         require(sys.argv[1] == "validate", "Unknown command")
         validate()
