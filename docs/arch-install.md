@@ -39,6 +39,32 @@ Openergo and its dependencies.
 makepkg -si
 ```
 
+## Development package
+
+The [openergo-git AUR package](https://aur.archlinux.org/packages/openergo-git)
+builds the latest commit on `master` instead of the stable release. It replaces
+`openergo`, so only one of them can be installed. Install it with
+`yay -S openergo-git` or `paru -S openergo-git` and approve the removal of
+`openergo`. To install it manually, follow the steps above with
+`https://aur.archlinux.org/openergo-git.git` and the `openergo-git` directory.
+
+Switching between the two packages saves an edited `/etc/openergo.toml` as
+`/etc/openergo.toml.pacsave` and installs the default. Copy your settings back,
+then restart a running server with `sudo systemctl try-restart openergo.service`.
+
+AUR helpers look for new commits only when asked to check development packages.
+Upgrade with `yay -Syu --devel` or `paru -Syu --devel`. For a manual upgrade, run
+these in the recipe directory, review any changes and build again.
+
+```sh
+git restore PKGBUILD
+git pull --ff-only
+makepkg -si
+```
+
+The rest of this guide applies to both packages. Use `openergo-git` as the
+package name when removing this one.
+
 ## Enable the server
 
 If the system update changed your kernel, reboot first. Then enable

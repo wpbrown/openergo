@@ -39,6 +39,11 @@ with cargo directly. The DEB uses `make build`.
 `docker-*.sh` scripts run on the host and start a container. The other scripts in
 `fedora/` and `arch/` run inside one, or directly on a machine with that distro.
 
+`arch/openergo-git/` is a separate AUR recipe that builds the latest `master`. It takes
+its version from the last stable tag, so release tags must stay reachable from
+`master`. The release workflow does not publish it. Its `PKGBUILD` and `.SRCINFO` are
+pushed to the AUR by hand, and only when the recipe changes.
+
 Release candidates are spelled `0.4.1~rc2` on Debian and Fedora, and `0.4.1rc2` on
 Arch. The source archive is always named after the plain version, `0.4.1`.
 
