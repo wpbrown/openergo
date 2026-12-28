@@ -26,7 +26,8 @@ def select_tag(version, tags, stable):
     """Return the tag to release X.Y.Z as, given the existing tags.
 
     Release candidates are numbered from 1. Fails if this version or a newer one is
-    already released, or if a newer one has a release candidate.
+    already released. Release candidates of other versions do not matter, so a patch
+    release can go out while a newer version is being tested.
     """
     target = tuple(map(int, version.split(".")))
     highest_rc = 0
@@ -36,9 +37,8 @@ def select_tag(version, tags, stable):
             continue
         tag_version, rc = match.groups()
         existing = tuple(map(int, tag_version.split(".")))
-        only_a_candidate = existing == target and rc
-        require(existing < target or only_a_candidate, f"Already released or newer: {tag}")
-        if tag_version == version:
+        require(rc or existing < target, f"Already released or newer: {tag}")
+        if rc and existing == target:
             highest_rc = max(highest_rc, int(rc))
     return f"v{version}" if stable else f"v{version}-rc.{highest_rc + 1}"
 
