@@ -42,6 +42,22 @@ def missing_assets(draft, digests):
     return digests.keys() - uploaded
 
 
+def discard_partial_uploads(draft, digests):
+    """Delete assets of our own draft whose upload was interrupted.
+
+    Returns the names to upload, including the deleted ones. GitHub keeps a partial
+    asset, and it would block another upload with the same name.
+    """
+    partial = [asset for asset in draft["assets"]
+               if asset["name"] in digests and asset["state"] != "uploaded"]
+    # Check all the other assets before deleting anything.
+    others = [asset for asset in draft["assets"] if asset not in partial]
+    missing = missing_assets({**draft, "assets": others}, digests)
+    for asset in partial:
+        github.api(f'releases/assets/{asset["id"]}', "DELETE")
+    return missing
+
+
 def create_or_resume_draft(manifest, draft, body):
     """Return a draft release whose tag exists and points at the approved commit."""
     tag, sha = manifest["tag"], manifest["sha"]
@@ -116,7 +132,7 @@ def publish(manifest):
     release = github.find_release(manifest["tag"])
     if not release or release["draft"]:
         draft = create_or_resume_draft(manifest, release, body)
-        for name in sorted(missing_assets(draft, digests)):
+        for name in sorted(discard_partial_uploads(draft, digests)):
             upload_asset(draft["id"], name, paths[name])
         publish_draft(manifest, draft, body, digests)
     check_published_release(manifest, digests)

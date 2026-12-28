@@ -12,13 +12,17 @@ API_ROOT = f"repos/{REPO}"
 
 
 def api(path, method="GET", **fields):
-    """Call one endpoint of this repository, sending any fields as a JSON body."""
+    """Call one endpoint of this repository, sending any fields as a JSON body.
+
+    Returns the JSON response, or None if it is empty, as it is for DELETE.
+    """
     command = ["gh", "api", f"{API_ROOT}/{path}", "--method", method]
     body = None
     if fields:
         command += ["--input", "-"]
         body = json.dumps(fields).encode()
-    return json.loads(subprocess.check_output(command, input=body))
+    response = subprocess.check_output(command, input=body)
+    return json.loads(response) if response else None
 
 
 def pages(path):
