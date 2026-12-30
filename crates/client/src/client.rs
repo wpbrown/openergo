@@ -33,7 +33,9 @@ pub async fn reconnect_loop<S>(
 where
     S: Sink<UsageIncrement> + Unpin,
 {
-    let mut sound_player = dwell_click_sound.then(SoundPlayer::new).transpose()?;
+    let mut sound_player = dwell_click_sound
+        .then(|| SoundPlayer::new("dwell_click"))
+        .transpose()?;
     info!("using server socket path: {}", socket_path.display());
 
     loop {

@@ -1,14 +1,14 @@
-use rodio::{Decoder, DeviceSinkError};
+use rodio::{CpalError, CpalErrorKind, Decoder, DeviceSinkError};
 use rootcause::prelude::*;
 use std::io::Cursor;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tracing::warn;
 
 const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 struct AudioOutput<T> {
+    name: &'static str,
     connection: Option<Connection<T>>,
     create: fn(rodio::MixerDeviceSink) -> T,
     last_failure: Option<Instant>,
@@ -16,7 +16,27 @@ struct AudioOutput<T> {
 
 struct Connection<T> {
     output: T,
-    stream_failed: Arc<AtomicBool>,
+    errors: Arc<StreamErrors>,
+    warned_realtime: bool,
+}
+
+#[derive(Default)]
+struct StreamErrors {
+    failure: OnceLock<CpalError>,
+    realtime_denied: OnceLock<CpalError>,
+}
+
+impl StreamErrors {
+    // Called on the audio thread. Defer logging and reopening to playback.
+    fn record(&self, error: CpalError) {
+        let slot = match error.kind() {
+            // CPAL handles underrun recovery and automatic rerouting.
+            CpalErrorKind::Xrun | CpalErrorKind::DeviceChanged => return,
+            CpalErrorKind::RealtimeDenied => &self.realtime_denied,
+            _ => &self.failure,
+        };
+        let _ = slot.set(error);
+    }
 }
 
 pub struct SoundPlayer {
@@ -28,9 +48,9 @@ pub struct QueuedSoundPlayer {
 }
 
 impl SoundPlayer {
-    pub fn new() -> Result<Self, Report> {
+    pub fn new(name: &'static str) -> Result<Self, Report> {
         Ok(Self {
-            output: AudioOutput::new(std::convert::identity)?,
+            output: AudioOutput::new(name, std::convert::identity)?,
         })
     }
 
@@ -43,9 +63,9 @@ impl SoundPlayer {
 }
 
 impl QueuedSoundPlayer {
-    pub fn new() -> Result<Self, Report> {
+    pub fn new(name: &'static str) -> Result<Self, Report> {
         Ok(Self {
-            output: AudioOutput::new(|sink| {
+            output: AudioOutput::new(name, |sink| {
                 let player = rodio::Player::connect_new(sink.mixer());
                 (player, sink)
             })?,
@@ -67,16 +87,21 @@ impl QueuedSoundPlayer {
 }
 
 impl<T> AudioOutput<T> {
-    fn new(create: fn(rodio::MixerDeviceSink) -> T) -> Result<Self, Report> {
+    fn new(name: &'static str, create: fn(rodio::MixerDeviceSink) -> T) -> Result<Self, Report> {
         match Connection::open(create) {
             Ok(connection) => Ok(Self {
+                name,
                 connection: Some(connection),
                 create,
                 last_failure: None,
             }),
             Err(DeviceSinkError::NoDevice) => {
-                warn!("No default audio output available; will retry on playback");
+                warn!(
+                    name,
+                    "No default audio output available; will retry on playback"
+                );
                 Ok(Self {
+                    name,
                     connection: None,
                     create,
                     last_failure: Some(Instant::now()),
@@ -87,13 +112,18 @@ impl<T> AudioOutput<T> {
     }
 
     fn with_output<R>(&mut self, use_output: impl FnOnce(&T) -> R) -> Option<R> {
-        if self
-            .connection
-            .as_ref()
-            .is_some_and(|connection| connection.stream_failed.load(Ordering::Relaxed))
-        {
-            warn!("Audio output stream failed; reopening");
-            self.connection = None;
+        let name = self.name;
+        if let Some(connection) = &mut self.connection {
+            if !connection.warned_realtime
+                && let Some(error) = connection.errors.realtime_denied.get()
+            {
+                warn!(name, "Audio realtime scheduling denied: {error}");
+                connection.warned_realtime = true;
+            }
+            if let Some(error) = connection.errors.failure.get() {
+                warn!(name, kind = ?error.kind(), "Audio output stream failed; reopening {name}: {error}");
+                self.connection = None;
+            }
         }
 
         if self.connection.is_none() && self.can_retry() {
@@ -103,7 +133,7 @@ impl<T> AudioOutput<T> {
                     self.last_failure = None;
                 }
                 Err(error) => {
-                    warn!("Failed to open audio output: {error}");
+                    warn!(name, "Failed to open audio output: {error}");
                     self.last_failure = Some(Instant::now());
                 }
             }
@@ -122,16 +152,48 @@ impl<T> AudioOutput<T> {
 
 impl<T> Connection<T> {
     fn open(create: fn(rodio::MixerDeviceSink) -> T) -> Result<Self, DeviceSinkError> {
-        let stream_failed = Arc::new(AtomicBool::new(false));
-        let callback_flag = Arc::clone(&stream_failed);
+        let errors = Arc::new(StreamErrors::default());
+        let callback_errors = Arc::clone(&errors);
         let mut sink = rodio::DeviceSinkBuilder::from_default_device()?
-            .with_error_callback(move |_| callback_flag.store(true, Ordering::Relaxed))
+            .with_error_callback(move |error| callback_errors.record(error))
             .open_sink_or_fallback()?;
         sink.log_on_drop(false);
         let output = create(sink);
         Ok(Self {
             output,
-            stream_failed,
+            errors,
+            warned_realtime: false,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recoverable_events_do_not_require_reopening() {
+        let errors = StreamErrors::default();
+        for kind in [CpalErrorKind::Xrun, CpalErrorKind::DeviceChanged] {
+            errors.record(CpalError::new(kind));
+        }
+        assert!(errors.realtime_denied.get().is_none());
+        errors.record(CpalError::new(CpalErrorKind::RealtimeDenied));
+        assert!(errors.realtime_denied.get().is_some());
+        assert!(errors.failure.get().is_none());
+    }
+
+    #[test]
+    fn first_stream_failure_is_preserved() {
+        for kind in [
+            CpalErrorKind::DeviceNotAvailable,
+            CpalErrorKind::StreamInvalidated,
+            CpalErrorKind::BackendError,
+        ] {
+            let errors = StreamErrors::default();
+            errors.record(CpalError::new(kind));
+            errors.record(CpalError::new(CpalErrorKind::Other));
+            assert_eq!(errors.failure.get().unwrap().kind(), kind);
+        }
     }
 }

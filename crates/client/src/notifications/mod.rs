@@ -34,7 +34,7 @@ pub fn create(
 
 async fn run(config: NotificationSettings, mut events: CreditEventConsumer) {
     let mut player = if config.sounds {
-        match QueuedSoundPlayer::new() {
+        match QueuedSoundPlayer::new("notification") {
             Ok(p) => Some(p),
             Err(e) => {
                 tracing::warn!("Failed to open audio output for notifications: {e}");
