@@ -58,7 +58,7 @@
         };
         fetchedCargoVendor = pkgs.rustPlatform.fetchCargoVendor {
           inherit src;
-          hash = "sha256-aJG8qFsNRZfg4cmPLM9zCXXDsT3RkRcdu52hmuVxF0U=";
+          hash = "sha256-yGXuIgWvIVOI15PwvEoBFz/Eg2jTYYJ4VEvufKev9L0=";
         };
         cargoVendorDir = "${fetchedCargoVendor}/source-registry-0";
 
